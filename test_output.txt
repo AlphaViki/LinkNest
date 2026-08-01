@@ -1,0 +1,176 @@
+﻿
+   PASS  Tests\Unit\ExampleTest
+  ✓ that true is true
+
+   PASS  Tests\Unit\UserModelTest
+  ✓ is admin returns true for admin role                                                                         2.16s  
+  ✓ is admin returns false for chat user role                                                                    0.08s  
+  ✓ is active returns true when status is active                                                                 0.04s  
+  ✓ is active returns false for pending status                                                                   0.06s  
+  ✓ is active returns false for deactivated status                                                               0.04s  
+  ✓ is online returns true when last seen within 5 minutes                                                       0.04s  
+  ✓ is online returns false when last seen over 5 minutes ago                                                    0.04s  
+  ✓ is online returns false when last seen is null                                                               0.07s  
+  ✓ is online appended attribute matches method                                                                  0.08s  
+  ✓ avatar url returns ui avatars when no avatar set                                                             0.05s  
+  ✓ avatar url encodes user name in url                                                                          0.05s  
+  ✓ status constants have correct integer values                                                                 0.05s  
+  ✓ status constants are all unique                                                                              0.04s  
+  ✓ user has otps relationship                                                                                   0.05s  
+  ✓ user has device trusts relationship                                                                          0.04s  
+  ✓ user has sent invites relationship                                                                           0.04s  
+  ✓ user has sent chat requests relationship                                                                     0.05s  
+  ✓ user has received chat requests relationship                                                                 0.04s  
+  ✓ password is hidden in serialisation                                                                          0.05s  
+
+   PASS  Tests\Feature\AdminTest
+  ✓ pending returns users awaiting approval                                                                      0.12s  
+  ✓ pending returns empty when no pending users                                                                  0.07s  
+  ✓ non admin cannot access pending                                                                              0.05s  
+  ✓ approve sets user status to active                                                                           0.08s  
+  ✓ approve auto creates conversation with inviter                                                               0.08s  
+  ✓ approve returns 404 for non pending user                                                                     0.08s  
+  ✓ reject sets user status to rejected                                                                          0.07s  
+  ✓ reject returns 404 for non pending user                                                                      0.07s  
+  ✓ users returns all chat users                                                                                 0.09s  
+  ✓ users does not include admins                                                                                0.09s  
+  ✓ users response includes expected fields                                                                      0.05s  
+  ✓ deactivate sets deactivated status and revokes tokens                                                        0.09s  
+  ✓ activate sets user status to active                                                                          0.05s  
+  ✓ admin invites returns all invites across all users                                                           0.06s  
+  ✓ admin conversations returns paginated structure                                                              0.05s  
+  ✓ admin conversations second page                                                                              0.06s  
+  ✓ admin messages returns message thread                                                                        0.06s  
+
+   FAIL  Tests\Feature\AuthTest
+  ✓ login requires email and password                                                                            0.09s  
+  ✓ login with invalid password returns 401                                                                      0.45s  
+  ✓ login with nonexistent email returns 401                                                                     0.06s  
+  ✓ login with correct credentials returns otp required                                                          0.64s  
+  ✓ login with trusted device cookie skips otp                                                                   0.45s  
+  ✓ login with expired device trust still requires otp                                                           0.68s  
+  ✓ verify otp with valid code returns token and sets device cookie                                              0.54s  
+  ✓ verify otp with expired otp returns 422                                                                      0.27s  
+  ✓ verify otp with already used otp returns 422                                                                 0.25s  
+  ✓ verify otp with wrong code increments attempt count                                                          0.45s  
+  ✓ verify otp locks after 3 failed attempts                                                                     0.87s  
+  ✓ verify otp returns 429 when attempt count already maxed                                                      0.25s  
+  ✓ verify otp requires valid uuid session id                                                                    0.06s  
+  ⨯ resend otp creates new session and invalidates old                                                           0.28s  
+  ⨯ resend otp with invalid session returns 422                                                                  0.05s  
+  ✓ logout revokes current token                                                                                 0.05s  
+  ✓ logout requires authentication                                                                               0.04s  
+  ✓ me returns current authenticated user                                                                        0.04s  
+  ✓ me requires authentication                                                                                   0.05s  
+  ✓ pending user can access me                                                                                   0.07s  
+  ✓ register with valid invite creates pending user                                                              0.29s  
+  ✓ register with invalid token returns 422                                                                      0.06s  
+  ✓ register with expired invite returns 422                                                                     0.05s  
+  ✓ register with already registered email returns 422                                                           0.05s  
+  ✓ register requires password confirmation                                                                      0.08s  
+
+   PASS  Tests\Feature\ChatRequestTest
+  ✓ available users excludes self                                                                                0.08s  
+  ✓ available users excludes already connected users                                                             0.06s  
+  ✓ available users excludes pending request targets                                                             0.05s  
+  ✓ available users excludes users in 7 day cooling period                                                       0.05s  
+  ✓ available users includes users past cooling period                                                           0.06s  
+  ✓ available users excludes inactive users                                                                      0.06s  
+  ✓ incoming returns pending requests addressed to user                                                          0.05s  
+  ✓ incoming does not return accepted or rejected requests                                                       0.06s  
+  ✓ outgoing returns requests sent by user                                                                       0.05s  
+  ✓ store creates pending chat request                                                                           0.06s  
+  ✓ store cannot send request to self                                                                            0.06s  
+  ✓ store auto accepts when mutual request exists                                                                0.06s  
+  ✓ store requires receiver id                                                                                   0.05s  
+  ✓ accept creates conversation and marks request accepted                                                       0.08s  
+  ✓ accept returns 404 when request not addressed to user                                                        0.05s  
+  ✓ reject sets request status to rejected                                                                       0.07s  
+  ✓ reject returns 404 when request not addressed to user                                                        0.05s  
+
+   PASS  Tests\Feature\ConversationTest
+  ✓ index returns conversations the user belongs to                                                              0.11s  
+  ✓ index excludes disconnected conversations                                                                    0.05s  
+  ✓ index returns correct other user                                                                             0.05s  
+  ✓ index includes unread count                                                                                  0.06s  
+  ✓ index requires authentication                                                                                0.05s  
+  ✓ show returns conversation for participant                                                                    0.05s  
+  ✓ show returns 403 for non participant                                                                         0.06s  
+  ✓ show returns 404 for nonexistent conversation                                                                0.05s  
+  ✓ admin can create conversation with a user                                                                    0.05s  
+  ✓ admin create conversation is idempotent                                                                      0.07s  
+  ✓ chat user cannot create conversation                                                                         0.05s  
+
+   PASS  Tests\Feature\ExampleTest
+  ✓ the application returns a successful response                                                                0.11s  
+
+   PASS  Tests\Feature\InviteTest
+  ✓ active user can send invite                                                                                  0.07s  
+  ✓ invite to existing user returns 422                                                                          0.05s  
+  ✓ invite email is normalised to lowercase                                                                      0.05s  
+  ✓ resending to same email cancels previous pending invite                                                      0.06s  
+  ✓ pending user cannot send invite                                                                              0.07s  
+  ✓ deactivated user cannot send invite                                                                          0.04s  
+  ✓ unauthenticated user cannot send invite                                                                      0.04s  
+  ✓ invite requires valid email                                                                                  0.06s  
+  ✓ index returns only current user invites                                                                      0.06s  
+  ✓ index returns empty array when no invites                                                                    0.05s  
+  ✓ user can cancel own pending invite                                                                           0.05s  
+  ✓ user cannot cancel another users invite                                                                      0.07s  
+  ✓ validate token returns invite details                                                                        0.09s  
+  ✓ validate token with expired invite returns 404                                                               0.06s  
+  ✓ validate token with used invite returns 404                                                                  0.05s  
+  ✓ validate token with nonexistent token returns 404                                                            0.06s  
+
+   PASS  Tests\Feature\MessageTest
+  ✓ index returns messages for participant                                                                       0.12s  
+  ✓ index returns 403 for non participant                                                                        0.06s  
+  ✓ index limits to 50 messages by default                                                                       0.41s  
+  ✓ index with before cursor returns older messages                                                              0.14s  
+  ✓ index with after cursor returns newer messages                                                               0.09s  
+  ✓ index includes soft deleted messages as tombstones                                                           0.07s  
+  ✓ store creates text message for participant                                                                   0.09s  
+  ✓ store returns 403 for non participant                                                                        0.07s  
+  ✓ store rejects body exceeding 5000 chars                                                                      0.06s  
+  ✓ store requires type to be text                                                                               0.07s  
+  ✓ mark read clears unread messages from other user                                                             0.07s  
+  ✓ mark read does not affect own messages                                                                       0.06s  
+  ✓ mark delivered sets delivered at for recipient                                                               0.06s  
+  ✓ mark delivered is idempotent                                                                                 0.06s  
+  ✓ mark delivered returns 403 for sender                                                                        0.06s  
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\AuthTest > resend otp creates new session and invalidates old                                  
+  Expected response status code [200] but received 500.
+Failed asserting that 500 is identical to 200.
+
+  at tests\Feature\AuthTest.php:291
+    287▕         $response = $this->postJson('/api/auth/otp/resend', [
+    288▕             'otp_session_id' => $sessionId,
+    289▕         ]);
+    290▕ 
+  ➜ 291▕         $response->assertStatus(200)
+    292▕             ->assertJson(['success' => true])
+    293▕             ->assertJsonStructure(['data' => ['otp_session_id']]);
+    294▕ 
+    295▕         $this->assertNotNull(Otp::where('otp_session_id', $sessionId)->first()->used_at);
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+   FAILED  Tests\Feature\AuthTest > resend otp with invalid session returns 422                                         
+  Expected response status code [422] but received 500.
+Failed asserting that 500 is identical to 422.
+
+  at tests\Feature\AuthTest.php:307
+    303▕     {
+    304▕         $this->postJson('/api/auth/otp/resend', [
+    305▕             'otp_session_id' => (string) Str::uuid(),
+    306▕         ])
+  ➜ 307▕             ->assertStatus(422)
+    308▕             ->assertJson(['success' => false, 'code' => 'INVALID_SESSION']);
+    309▕     }
+    310▕ 
+    311▕     // â”€â”€ Logout â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+
+  Tests:    2 failed, 120 passed (261 assertions)
+  Duration: 14.91s
+

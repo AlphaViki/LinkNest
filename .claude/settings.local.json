@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-ChildItem \"c:\\\\wamp64\\\\www\\\\LinkNest\" -Recurse -Depth 2 | Where-Object { !$_.PSIsContainer } | Select-Object FullName | Format-Table -AutoSize)",
+      "PowerShell(Get-Process -Name \"mysqld\" -ErrorAction SilentlyContinue)",
+      "PowerShell(Get-ChildItem -Path \"c:\\\\wamp64\\\\www\\\\LinkNest\\\\app\" -Recurse -Directory | Select-Object -Property FullName | ForEach-Object { $_.FullName.Replace\\('c:\\\\wamp64\\\\www\\\\LinkNest\\\\', ''\\) })",
+      "PowerShell(Get-ChildItem -Path \"c:\\\\wamp64\\\\www\\\\LinkNest\\\\database\" -Recurse -Directory | Select-Object -Property FullName | ForEach-Object { $_.FullName.Replace\\('c:\\\\wamp64\\\\www\\\\LinkNest\\\\', ''\\) })",
+      "PowerShell(Get-ChildItem -Path \"c:\\\\wamp64\\\\www\\\\LinkNest\\\\routes\" -Recurse -File | Select-Object -Property FullName, Name | ForEach-Object { $_.FullName.Replace\\('c:\\\\wamp64\\\\www\\\\LinkNest\\\\', ''\\) })",
+      "PowerShell(cd \"c:\\\\wamp64\\\\www\\\\LinkNest\"; php -r \"try { $pdo = new PDO\\('mysql:host=127.0.0.1;port=3306', 'root', ''\\); $pdo->exec\\('CREATE DATABASE IF NOT EXISTS linknest_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'\\); echo 'Done'; } catch\\(Exception $e\\) { echo $e->getMessage\\(\\); }\")",
+      "PowerShell(cd \"c:\\\\wamp64\\\\www\\\\LinkNest\"; $files = @\\(\"tests/Feature/AuthTest.php\",\"tests/Feature/InviteTest.php\",\"tests/Feature/AdminTest.php\",\"tests/Feature/ConversationTest.php\",\"tests/Feature/MessageTest.php\",\"tests/Feature/ChatRequestTest.php\",\"tests/Unit/UserModelTest.php\"\\); foreach \\($f in $files\\) { $lines = [System.IO.File]::ReadAllLines\\($f, [System.Text.Encoding]::UTF8\\); $filtered = $lines | Where-Object { $_ -ne \"use Illuminate\\\\Foundation\\\\Testing\\\\RefreshDatabase;\" -and $_ -ne \"    use RefreshDatabase;\" }; [System.IO.File]::WriteAllLines\\($f, $filtered, [System.Text.Encoding]::UTF8\\); echo \"Done: $f\" })",
+      "PowerShell(cd \"c:\\\\wamp64\\\\www\\\\LinkNest\"; $content = [System.IO.File]::ReadAllText\\(\"tests/Feature/AuthTest.php\", [System.Text.Encoding]::UTF8\\); $old = \"class AuthTest extends TestCase`r`n{\"; $new = \"class AuthTest extends TestCase`r`n{`r`n    // API routes don't use EncryptCookies middleware, so send cookies as plain text`r`n    protected `$encryptCookies = false;\"; $content = $content.Replace\\($old, $new\\); [System.IO.File]::WriteAllText\\(\"tests/Feature/AuthTest.php\", $content, [System.Text.Encoding]::UTF8\\); echo \"Done\")",
+      "PowerShell(cd \"c:\\\\wamp64\\\\www\\\\LinkNest\"; $utf8NoBom = New-Object System.Text.UTF8Encoding $false; $files = @\\(\"tests/Feature/AuthTest.php\",\"tests/Feature/InviteTest.php\",\"tests/Feature/AdminTest.php\",\"tests/Feature/ConversationTest.php\",\"tests/Feature/MessageTest.php\",\"tests/Feature/ChatRequestTest.php\",\"tests/Unit/UserModelTest.php\"\\); foreach \\($f in $files\\) { $content = [System.IO.File]::ReadAllLines\\($f, [System.Text.Encoding]::UTF8\\); [System.IO.File]::WriteAllLines\\($f, $content, $utf8NoBom\\); echo \"Fixed: $f\" }; echo \"All done\")"
+    ]
+  }
+}

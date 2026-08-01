@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(New-Item -ItemType Directory -Force \"c:\\\\wamp64\\\\www\\\\LinkNest\\\\resources\\\\views\\\\emails\")",
+      "PowerShell(Get-ChildItem -Path \"c:\\\\wamp64\\\\www\\\\LinkNest\" | Where-Object {$_.PSIsContainer} | Select-Object Name)",
+      "PowerShell($icons = \"c:\\\\wamp64\\\\www\\\\LinkNest\\\\linknest-web\\\\public\\\\icons\"; Get-ChildItem $icons | Select-Object Name, Length; Write-Output \"---node---\"; \\(Get-Command node -ErrorAction SilentlyContinue\\).Source; Write-Output \"---sharp---\"; Test-Path \"c:\\\\wamp64\\\\www\\\\LinkNest\\\\linknest-web\\\\node_modules\\\\sharp\")",
+      "PowerShell(node \"c:\\\\wamp64\\\\www\\\\LinkNest\\\\linknest-web\\\\scripts\\\\gen-icons.cjs\")",
+      "PowerShell($f = \"c:\\\\wamp64\\\\www\\\\LinkNest\\\\linknest-web\\\\public\\\\icons\\\\icon-512.png\"; $b = [System.IO.File]::ReadAllBytes\\($f\\)[0..7]; $sig = \\($b | ForEach-Object { $_.ToString\\(\\) }\\) -join ','; Write-Output \"Signature bytes: $sig\"; Write-Output \"Expected: 137,80,78,71,13,10,26,10\")",
+      "PowerShell($nm = \"c:\\\\wamp64\\\\www\\\\LinkNest\\\\linknest-web\\\\node_modules\"; \"workbox-precaching\",\"workbox-routing\",\"workbox-strategies\",\"workbox-expiration\" | ForEach-Object { \"{0}: {1}\" -f $_, \\(Test-Path \"$nm\\\\$_\"\\) })",
+      "PowerShell(php artisan tinker --execute=\"echo \\\\App\\\\Models\\\\User::where\\('email','vigneshrvikram54@gmail.com'\\)->exists\\(\\) ? 'EXISTS' : 'MISSING';\")",
+      "PowerShell(php artisan tinker --execute=\"$u=\\\\App\\\\Models\\\\User::where\\('email','vigneshrvikram54@gmail.com'\\)->first\\(\\); echo 'status='.$u->status.' role='.$u->role.' pwcheck='.\\(\\\\Illuminate\\\\Support\\\\Facades\\\\Hash::check\\('password',$u->password\\)?'OK':'FAIL'\\);\")",
+      "PowerShell(php artisan tinker --execute='$u=\\\\App\\\\Models\\\\User::where\\(\"email\",\"vigneshrvikram54@gmail.com\"\\)->first\\(\\); echo \"status=\".$u->status.\" role=\".$u->role.\" pwcheck=\".\\(\\\\Illuminate\\\\Support\\\\Facades\\\\Hash::check\\(\"password\",$u->password\\)?\"OK\":\"FAIL\"\\);')",
+      "PowerShell(php artisan tinker _fixpw.php)"
+    ]
+  }
+}
