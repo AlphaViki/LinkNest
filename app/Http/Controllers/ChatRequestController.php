@@ -116,8 +116,8 @@ class ChatRequestController extends Controller
             $reverse->update(['status' => 1, 'responded_at' => now()]);
             $conversation = Conversation::between($me->id, $receiverId, 'request');
 
-            event(new ConversationStarted($conversation, $me, $receiverId, 'request'));
-            event(new ConversationStarted($conversation, User::find($receiverId), $me->id, 'request'));
+            $this->dispatchRealtime(new ConversationStarted($conversation, $me, $receiverId, 'request'));
+            $this->dispatchRealtime(new ConversationStarted($conversation, User::find($receiverId), $me->id, 'request'));
 
             return $this->success(['auto_accepted' => true, 'conversation_id' => $conversation->id]);
         }
@@ -130,7 +130,7 @@ class ChatRequestController extends Controller
         ]);
 
         $chatRequest->load('sender:id,name,avatar');
-        event(new ChatRequestReceived($chatRequest));
+        $this->dispatchRealtime(new ChatRequestReceived($chatRequest));
 
         $receiver = User::find($receiverId);
         if ($receiver && !$receiver->isOnline()) {
@@ -156,9 +156,9 @@ class ChatRequestController extends Controller
         $chatRequest->load(['sender:id,name,avatar', 'receiver:id,name,avatar']);
         $conversation = Conversation::between($chatRequest->sender_id, $chatRequest->receiver_id, 'request');
 
-        event(new ChatRequestAccepted($chatRequest, $conversation));
-        event(new ConversationStarted($conversation, $chatRequest->receiver, $chatRequest->sender_id, 'request'));
-        event(new ConversationStarted($conversation, $chatRequest->sender, $chatRequest->receiver_id, 'request'));
+        $this->dispatchRealtime(new ChatRequestAccepted($chatRequest, $conversation));
+        $this->dispatchRealtime(new ConversationStarted($conversation, $chatRequest->receiver, $chatRequest->sender_id, 'request'));
+        $this->dispatchRealtime(new ConversationStarted($conversation, $chatRequest->sender, $chatRequest->receiver_id, 'request'));
 
         $sender = $chatRequest->sender;
         if ($sender && !$sender->isOnline()) {

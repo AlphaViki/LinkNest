@@ -32,7 +32,7 @@ class SendInviteEmail extends Mailable implements ShouldQueue
 
     public function content(): Content
     {
-        $inviteUrl = env('APP_FRONTEND_URL', 'http://localhost:5173') . '/register?token=' . $this->invite->token;
+        $inviteUrl = config('app.frontend_url') . '/register?token=' . $this->invite->token;
         $expiresAt = $this->invite->expires_at->format('D, d M Y H:i') . ' UTC';
         $inviterName = e($this->invite->inviter->name);
 

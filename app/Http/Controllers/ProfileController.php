@@ -38,11 +38,11 @@ class ProfileController extends Controller
         $file = $request->file('avatar');
 
         if ($user->avatar) {
-            Storage::disk(config('filesystems.disk'))->delete($user->avatar);
+            Storage::disk(config('filesystems.default'))->delete($user->avatar);
         }
 
         $ext  = strtolower($file->getClientOriginalExtension());
-        $path = $file->storeAs('avatars', Str::uuid() . '.' . $ext, config('filesystems.disk'));
+        $path = $file->storeAs('avatars', Str::uuid() . '.' . $ext, config('filesystems.default'));
 
         $user->update(['avatar' => $path]);
 
@@ -54,7 +54,7 @@ class ProfileController extends Controller
         $user = $request->user();
 
         if ($user->avatar) {
-            Storage::disk(config('filesystems.disk'))->delete($user->avatar);
+            Storage::disk(config('filesystems.default'))->delete($user->avatar);
             $user->update(['avatar' => null]);
         }
 

@@ -34,7 +34,7 @@ class MediaExpiringMail extends Mailable implements ShouldQueue
     {
         $name      = e($this->recipient->name);
         $sender    = e($this->senderName);
-        $url       = e(config('app.frontend_url', env('APP_FRONTEND_URL', 'http://localhost:5173')) . $this->chatUrl);
+        $url       = e(config('app.frontend_url') . $this->chatUrl);
 
         return new Content(
             htmlString: "

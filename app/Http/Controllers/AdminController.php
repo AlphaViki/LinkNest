@@ -57,8 +57,8 @@ class AdminController extends Controller
             $inviter      = $invite->inviter;
             $conversation = Conversation::between($inviter->id, $user->id, 'invite');
 
-            event(new ConversationStarted($conversation, $user, $inviter->id, 'invite'));
-            event(new ConversationStarted($conversation, $inviter, $user->id, 'invite'));
+            $this->dispatchRealtime(new ConversationStarted($conversation, $user, $inviter->id, 'invite'));
+            $this->dispatchRealtime(new ConversationStarted($conversation, $inviter, $user->id, 'invite'));
         }
 
         return $this->success(null, 'User approved.');
@@ -68,6 +68,7 @@ class AdminController extends Controller
     {
         $user = User::where('status', User::STATUS_PENDING)->findOrFail($id);
         $user->update(['status' => User::STATUS_REJECTED]);
+        $user->tokens()->delete();
 
         Mail::to($user->email)->queue((new SendRejectionEmail($user))->onQueue('emails'));
 
@@ -125,13 +126,13 @@ class AdminController extends Controller
 
         $total = Conversation::count();
 
-        $conversations = Conversation::with(['user1:id,name,avatar', 'user2:id,name,avatar'])
+        $conversations = Conversation::with(['user1:id,name,avatar', 'user2:id,name,avatar', 'latestMessage'])
             ->latest()
             ->offset(($page - 1) * $perPage)
             ->limit($perPage)
             ->get()
             ->map(function ($conv) {
-                $latest     = $conv->messages()->withTrashed()->latest('id')->first();
+                $latest     = $conv->latestMessage;
                 $latestBody = null;
                 if ($latest) {
                     $latestBody = $latest->deleted_at ? null : $latest->body;

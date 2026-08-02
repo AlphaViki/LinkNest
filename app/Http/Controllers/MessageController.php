@@ -7,6 +7,7 @@ use App\Events\MessageDeleted;
 use App\Events\MessageRead;
 use App\Events\MessageSent;
 use App\Jobs\SendWebPushNotification;
+use App\Models\Block;
 use App\Models\Conversation;
 use App\Models\Message;
 use Illuminate\Http\Request;
@@ -27,9 +28,12 @@ class MessageController extends Controller
             ->with(['sender:id,name,avatar', 'reactions', 'replyTo']);
 
         if ($request->filled('after')) {
-            // Reconnect catch-up — all messages newer than the cursor, ascending
+            // Reconnect catch-up — messages newer than the cursor, ascending.
+            // Bounded so a long offline gap can't return an unbounded payload;
+            // the client keeps advancing its cursor to drain any remainder.
             $msgs = $query->where('id', '>', (int) $request->after)
                 ->orderBy('id')
+                ->limit(300)
                 ->get();
 
             return $this->success($msgs->map(fn($m) => $this->formatMessage($m, $me->id)));
@@ -69,6 +73,20 @@ class MessageController extends Controller
             return $this->error('Not a participant.', 'UNAUTHORIZED', 403);
         }
 
+        // Enforce block/disconnect invariants on the write path — the UI hiding a
+        // conversation is not authorization.
+        if ($conv->disconnected_at) {
+            return $this->error('This conversation is closed.', 'CONV_CLOSED', 422);
+        }
+
+        $otherId = $conv->user1_id === $me->id ? $conv->user2_id : $conv->user1_id;
+        $blocked = Block::where(fn($q) => $q->where('blocker_id', $otherId)->where('blocked_id', $me->id))
+            ->orWhere(fn($q) => $q->where('blocker_id', $me->id)->where('blocked_id', $otherId))
+            ->exists();
+        if ($blocked) {
+            return $this->error('Messaging is unavailable for this conversation.', 'BLOCKED', 422);
+        }
+
         $request->validate([
             'type'        => 'required|in:text,image,video,file',
             'body'        => 'nullable|string|max:5000',
@@ -86,6 +104,21 @@ class MessageController extends Controller
             return $this->error('file_path is required for media messages.', 'VALIDATION_ERROR', 422);
         }
 
+        // Bind the referenced media to this send: it must actually exist and must
+        // not already be attached to another message (prevents referencing another
+        // user's object by path). Size is re-derived from storage, not trusted.
+        $fileSize = null;
+        if ($request->type !== 'text') {
+            $disk = config('filesystems.default');
+            if (!Storage::disk($disk)->exists($request->file_path)) {
+                return $this->error('Uploaded media not found.', 'MEDIA_NOT_FOUND', 422);
+            }
+            if (Message::withTrashed()->where('file_path', $request->file_path)->exists()) {
+                return $this->error('This media has already been used.', 'MEDIA_REUSED', 422);
+            }
+            $fileSize = Storage::disk($disk)->size($request->file_path);
+        }
+
         if ($request->filled('reply_to_id')) {
             $replyMsg = Message::withTrashed()->find($request->reply_to_id);
             if (!$replyMsg || $replyMsg->conversation_id !== $conv->id) {
@@ -100,13 +133,13 @@ class MessageController extends Controller
             'reply_to_id' => $request->reply_to_id,
             'file_path'   => $request->file_path,
             'file_name'   => $request->file_name,
-            'file_size'   => $request->file_size,
+            'file_size'   => $fileSize,
             'file_mime'   => $request->file_mime,
         ]);
 
         $message->load(['sender:id,name,avatar', 'reactions', 'replyTo']);
 
-        event(new MessageSent($message));
+        $this->dispatchRealtime(new MessageSent($message));
 
         // Push notification to recipient if they are offline
         $recipientId = $conv->user1_id === $me->id ? $conv->user2_id : $conv->user1_id;
@@ -144,7 +177,7 @@ class MessageController extends Controller
 
         $message->delete();
 
-        event(new MessageDeleted($message->id, $message->conversation_id, $message->deleted_at->toISOString()));
+        $this->dispatchRealtime(new MessageDeleted($message->id, $message->conversation_id, $message->deleted_at->toISOString()));
 
         return $this->success(null);
     }
@@ -175,7 +208,7 @@ class MessageController extends Controller
             ->whereNull('media_expires_at')
             ->update(['media_expires_at' => $now->copy()->addDays(7)]);
 
-        event(new MessageRead($conv->id, $me->id, $now));
+        $this->dispatchRealtime(new MessageRead($conv->id, $me->id, $now));
 
         return $this->success(null, 'Marked as read.');
     }
@@ -197,7 +230,7 @@ class MessageController extends Controller
 
         if (!$message->delivered_at) {
             $message->update(['delivered_at' => now()]);
-            event(new MessageDelivered($message));
+            $this->dispatchRealtime(new MessageDelivered($message));
         }
 
         return $this->success(null);
@@ -227,7 +260,7 @@ class MessageController extends Controller
         $fileUrl = null;
         if ($m->file_path && !$m->deleted_at) {
             try {
-                $fileUrl = Storage::disk(config('filesystems.disk'))
+                $fileUrl = Storage::disk(config('filesystems.default'))
                     ->temporaryUrl($m->file_path, now()->addHours(24));
             } catch (\Throwable) {
                 $fileUrl = null;

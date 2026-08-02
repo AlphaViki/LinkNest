@@ -79,8 +79,14 @@ class User extends Authenticatable
     public function getAvatarUrlAttribute(): string
     {
         if ($this->avatar) {
-            // Signed URL valid for 1 hour
-            return Storage::disk(config('filesystems.disk'))->temporaryUrl($this->avatar, now()->addHour());
+            $disk = Storage::disk(config('filesystems.default'));
+            try {
+                // Signed URL valid for 1 hour (S3). Falls back to a plain URL on
+                // drivers (e.g. local) that don't support temporary URLs.
+                return $disk->temporaryUrl($this->avatar, now()->addHour());
+            } catch (\Throwable) {
+                return $disk->url($this->avatar);
+            }
         }
 
         return 'https://ui-avatars.com/api/?name=' . urlencode($this->name) . '&color=7F9CF5&background=EBF4FF';

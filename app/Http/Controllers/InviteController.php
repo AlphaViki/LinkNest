@@ -37,7 +37,7 @@ class InviteController extends Controller
 
         Mail::to($email)->send(new SendInviteEmail($invite));
 
-        $inviteUrl = env('APP_FRONTEND_URL', 'http://localhost:5173') . '/register?token=' . $invite->token;
+        $inviteUrl = config('app.frontend_url') . '/register?token=' . $invite->token;
 
         return $this->success([
             'invite'     => $invite,

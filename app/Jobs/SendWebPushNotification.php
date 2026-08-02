@@ -62,9 +62,4 @@ class SendWebPushNotification implements ShouldQueue
             }
         }
     }
-
-    public function queue(): string
-    {
-        return 'notifications';
-    }
 }

@@ -30,6 +30,10 @@ class ReactionController extends Controller
             return $this->error('Cannot react to a deleted message.', 'MESSAGE_DELETED', 422);
         }
 
+        if ($conv->disconnected_at) {
+            return $this->error('This conversation is closed.', 'CONV_CLOSED', 422);
+        }
+
         Reaction::firstOrCreate([
             'message_id' => $message->id,
             'user_id'    => $me->id,
@@ -38,7 +42,7 @@ class ReactionController extends Controller
 
         $reactions = self::formatReactions($message->fresh()->reactions()->get(), $me->id);
 
-        event(new ReactionUpdated($message->id, $conv->id, $reactions));
+        $this->dispatchRealtime(new ReactionUpdated($message->id, $conv->id, $reactions));
 
         return $this->success($reactions);
     }
@@ -60,7 +64,7 @@ class ReactionController extends Controller
 
         $reactions = self::formatReactions($message->fresh()->reactions()->get(), $me->id);
 
-        event(new ReactionUpdated($message->id, $conv->id, $reactions));
+        $this->dispatchRealtime(new ReactionUpdated($message->id, $conv->id, $reactions));
 
         return $this->success($reactions);
     }

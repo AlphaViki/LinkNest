@@ -39,6 +39,15 @@ class Conversation extends Model
         return $this->hasMany(Message::class);
     }
 
+    /**
+     * Newest message (including soft-deleted tombstones) — eager-loadable to
+     * avoid an N+1 when listing conversations.
+     */
+    public function latestMessage()
+    {
+        return $this->hasOne(Message::class)->withTrashed()->latestOfMany('id');
+    }
+
     public static function between(int $a, int $b, string $origin = 'request'): self
     {
         [$user1, $user2] = $a < $b ? [$a, $b] : [$b, $a];

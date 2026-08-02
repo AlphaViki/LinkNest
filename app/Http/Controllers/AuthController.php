@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class AuthController extends Controller
 {
@@ -32,6 +34,16 @@ class AuthController extends Controller
                 'message' => 'Invalid credentials.',
                 'code' => 'INVALID_CREDENTIALS'
             ], 401);
+        }
+
+        // Enforce account state at credential-verification time so deactivation /
+        // rejection is a real access revocation (not bypassable by re-login).
+        if (in_array($user->status, [User::STATUS_DEACTIVATED, User::STATUS_REJECTED], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This account is no longer active.',
+                'code' => 'ACCOUNT_DISABLED'
+            ], 403);
         }
 
         $rawToken = $request->cookie('device_trust_token');
@@ -63,19 +75,46 @@ class AuthController extends Controller
             }
         }
 
-        // No valid trust: Generate OTP
+        // No valid trust: throttle OTP generation per user to prevent email
+        // bombing / mail-cost abuse (60s cooldown between sends).
+        $cooldownKey = 'otp_cooldown:' . $user->id;
+        if (\Illuminate\Support\Facades\Cache::has($cooldownKey)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please wait before requesting another code.',
+                'code' => 'OTP_COOLDOWN'
+            ], 429);
+        }
+        \Illuminate\Support\Facades\Cache::put($cooldownKey, true, now()->addSeconds(60));
+
         $otpCode = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $sessionId = (string) Str::uuid();
-        logger()->info("Generated OTP for {$user->email}: {$otpCode} (Session: {$sessionId})"); // For debugging; remove in production
 
-        Otp::create([
+        // Never log OTP codes outside local development.
+        if (app()->isLocal()) {
+            logger()->info("Generated OTP for {$user->email}: {$otpCode} (Session: {$sessionId})");
+        }
+
+        $otp = Otp::create([
             'otp_session_id' => $sessionId,
             'user_id' => $user->id,
             'code_hash' => bcrypt($otpCode),
             'expires_at' => now()->addMinutes(10),
         ]);
 
-        Mail::to($user->email)->send(new OtpEmailNotification($otpCode));
+        try {
+            Mail::to($user->email)->send(new OtpEmailNotification($otpCode));
+        } catch (\Throwable $e) {
+            report($e);
+            // Roll back so the user can retry immediately rather than being stuck.
+            $otp->delete();
+            \Illuminate\Support\Facades\Cache::forget($cooldownKey);
+            return response()->json([
+                'success' => false,
+                'message' => 'We could not send your login code. Please try again shortly.',
+                'code' => 'MAIL_UNAVAILABLE'
+            ], 503);
+        }
 
         return response()->json([
             'success' => true,
@@ -244,20 +283,38 @@ class AuthController extends Controller
             'password'              => 'required|string|min:8|confirmed',
         ]);
 
-        $invite = Invite::where('token', $request->token)
-            ->where('status', 'pending')
-            ->where('expires_at', '>', now())
-            ->first();
+        // Consume the invite and create the user atomically. Locking the invite
+        // row serialises concurrent submissions of the same token; the users
+        // unique index is the final backstop against duplicate emails.
+        try {
+            $outcome = DB::transaction(function () use ($request) {
+                $invite = Invite::where('token', $request->token)
+                    ->where('status', 'pending')
+                    ->where('expires_at', '>', now())
+                    ->lockForUpdate()
+                    ->first();
 
-        if (!$invite) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid or expired invite token.',
-                'code'    => 'INVITE_INVALID',
-            ], 422);
-        }
+                if (!$invite) {
+                    return ['error' => 'INVITE_INVALID'];
+                }
 
-        if (User::where('email', $invite->email)->exists()) {
+                if (User::where('email', $invite->email)->exists()) {
+                    return ['error' => 'EMAIL_REGISTERED'];
+                }
+
+                $user = User::create([
+                    'name'     => $request->name,
+                    'email'    => $invite->email,
+                    'password' => $request->password,
+                    'role'     => 'chat_user',
+                    'status'   => User::STATUS_PENDING,
+                ]);
+
+                $invite->update(['status' => 'used']);
+
+                return ['user' => $user];
+            });
+        } catch (UniqueConstraintViolationException) {
             return response()->json([
                 'success' => false,
                 'message' => 'This email address is already registered.',
@@ -265,17 +322,25 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $user = User::create([
-            'name'     => $request->name,
-            'email'    => $invite->email,
-            'password' => $request->password,
-            'role'     => 'chat_user',
-            'status'   => User::STATUS_PENDING,
-        ]);
+        if (($outcome['error'] ?? null) === 'INVITE_INVALID') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or expired invite token.',
+                'code'    => 'INVITE_INVALID',
+            ], 422);
+        }
 
-        $invite->update(['status' => 'used']);
+        if (($outcome['error'] ?? null) === 'EMAIL_REGISTERED') {
+            return response()->json([
+                'success' => false,
+                'message' => 'This email address is already registered.',
+                'code'    => 'EMAIL_REGISTERED',
+            ], 422);
+        }
 
-        event(new PendingUserRegistered($user));
+        $user = $outcome['user'];
+
+        $this->dispatchRealtime(new PendingUserRegistered($user));
 
         // Notify all admins about the new pending user
         User::where('role', 'admin')->where('status', User::STATUS_ACTIVE)->each(function ($admin) use ($user) {

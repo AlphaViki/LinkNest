@@ -261,20 +261,44 @@ export const useChatStore = defineStore('chat', () => {
   async function catchUpAll() {
     const ids = Object.entries(lastReceivedIds.value)
     for (const [convId, lastId] of ids) {
-      const res = await api.get(`/api/conversations/${convId}/messages`, { params: { after: lastId } })
-      if (res.data.success) {
-        res.data.data.forEach(msg => pushMessage(parseInt(convId), msg))
+      let cursor = lastId
+      // Server caps `after` at 300 rows — drain in pages so a long offline gap
+      // fully re-syncs, advancing the stored cursor as we go.
+      for (;;) {
+        const res = await api.get(`/api/conversations/${convId}/messages`, { params: { after: cursor } })
+        const batch = res.data.success ? res.data.data : []
+        if (!batch.length) break
+        batch.forEach(msg => pushMessage(Number.parseInt(convId), msg))
+        cursor = batch[batch.length - 1].id
+        lastReceivedIds.value[convId] = cursor
+        if (batch.length < 300) break
       }
     }
+    saveLastIds()
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   function pushMessage(convId, msg) {
     if (!messages.value[convId]) messages.value[convId] = []
-    if (!messages.value[convId].some(m => m.id === msg.id)) {
-      messages.value[convId].push(msg)
+    const arr = messages.value[convId]
+    if (arr.some(m => m.id === msg.id)) return
+
+    // Fast path: normal in-order arrival appends at the end.
+    if (arr.length === 0 || msg.id > arr[arr.length - 1].id) {
+      arr.push(msg)
+      return
     }
+
+    // Out-of-order (e.g. reconnect catch-up racing a live event): binary-insert
+    // by id so the timeline never renders out of sequence.
+    let lo = 0, hi = arr.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (arr[mid].id < msg.id) lo = mid + 1
+      else hi = mid
+    }
+    arr.splice(lo, 0, msg)
   }
 
   function updateConversationLatest(convId, msg) {

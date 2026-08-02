@@ -18,7 +18,10 @@ class ConversationController extends Controller
             $q->where('user1_id', $me->id)->orWhere('user2_id', $me->id);
         })
             ->whereNull('disconnected_at')
-            ->with(['user1', 'user2'])
+            ->with(['user1', 'user2', 'latestMessage'])
+            ->withCount(['messages as unread_count' => function ($q) use ($me) {
+                $q->where('sender_id', '!=', $me->id)->whereNull('read_at');
+            }])
             ->get()
             ->map(fn($c) => $this->formatConversation($c, $me->id))
             ->sortByDesc(fn($c) => $c['latest_message']['created_at'] ?? $c['created_at'])
@@ -48,7 +51,7 @@ class ConversationController extends Controller
             return $this->error('Not a participant.', 'UNAUTHORIZED', 403);
         }
 
-        event(new UserTyping($me->id, $id));
+        $this->dispatchRealtime(new UserTyping($me->id, $id));
 
         return $this->success(null);
     }
@@ -137,9 +140,16 @@ class ConversationController extends Controller
 
     private function formatConversation(Conversation $conv, int $meId): array
     {
-        $other   = $conv->user1_id === $meId ? $conv->user2 : $conv->user1;
-        $latest  = $conv->messages()->withTrashed()->latest('id')->first();
-        $unread  = $conv->messages()->where('sender_id', '!=', $meId)->whereNull('read_at')->count();
+        $other = $conv->user1_id === $meId ? $conv->user2 : $conv->user1;
+
+        // Prefer eager-loaded data (list view); fall back to a query for single
+        // conversation calls (show/store) that don't preload these.
+        $latest = $conv->relationLoaded('latestMessage')
+            ? $conv->latestMessage
+            : $conv->messages()->withTrashed()->latest('id')->first();
+
+        $unread = $conv->unread_count
+            ?? $conv->messages()->where('sender_id', '!=', $meId)->whereNull('read_at')->count();
 
         return [
             'id'             => $conv->id,

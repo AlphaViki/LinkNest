@@ -9,8 +9,6 @@ use Illuminate\Support\Str;
 
 class MediaController extends Controller
 {
-    private const ALLOWED_TYPES = ['image', 'video', 'file'];
-
     private const ALLOWED_MIMES = [
         'image' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
         'video' => ['video/mp4', 'video/webm', 'video/quicktime'],
@@ -62,12 +60,12 @@ class MediaController extends Controller
         $path     = "media/{$folder}/{$year}/{$month}/{$uuid}.{$ext}";
 
         try {
-            Storage::disk(config('filesystems.disk'))->put($path, file_get_contents($file->getRealPath()));
+            Storage::disk(config('filesystems.default'))->put($path, file_get_contents($file->getRealPath()));
         } catch (\Throwable) {
             return $this->error('Upload failed. Please try again.', 'UPLOAD_FAILED', 500);
         }
 
-        $fileUrl = Storage::disk(config('filesystems.disk'))->temporaryUrl($path, now()->addHours(24));
+        $fileUrl = Storage::disk(config('filesystems.default'))->temporaryUrl($path, now()->addHours(24));
 
         return $this->success([
             'file_path' => $path,
@@ -92,7 +90,7 @@ class MediaController extends Controller
             return $this->error('This media has expired.', 'MEDIA_EXPIRED', 410);
         }
 
-        $disk        = config('filesystems.disk');
+        $disk        = config('filesystems.default');
         $disposition = 'attachment; filename="' . addslashes($message->file_name ?? 'download') . '"';
 
         $downloadUrl = Storage::disk($disk)->temporaryUrl(

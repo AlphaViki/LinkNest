@@ -8,6 +8,7 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Storage;
 
 class MessageSent implements ShouldBroadcastNow
 {
@@ -28,6 +29,19 @@ class MessageSent implements ShouldBroadcastNow
     public function broadcastWith(): array
     {
         $m = $this->message;
+
+        // Sign a URL so the recipient can render media directly from the
+        // broadcast without an extra refetch.
+        $fileUrl = null;
+        if ($m->file_path) {
+            try {
+                $fileUrl = Storage::disk(config('filesystems.default'))
+                    ->temporaryUrl($m->file_path, now()->addHours(24));
+            } catch (\Throwable) {
+                $fileUrl = null;
+            }
+        }
+
         return [
             'id'              => $m->id,
             'conversation_id' => $m->conversation_id,
@@ -35,7 +49,11 @@ class MessageSent implements ShouldBroadcastNow
             'type'            => $m->type,
             'body'            => $m->body,
             'reply_to_id'     => $m->reply_to_id,
-            'file_url'        => null,
+            'file_url'        => $fileUrl,
+            'file_name'       => $m->file_name,
+            'file_size'       => $m->file_size,
+            'file_mime'       => $m->file_mime,
+            'media_expires_at' => $m->media_expires_at,
             'delivered_at'    => $m->delivered_at,
             'read_at'         => $m->read_at,
             'reactions'       => [],

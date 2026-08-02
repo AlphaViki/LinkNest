@@ -14,10 +14,10 @@ use App\Http\Controllers\MediaController;
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 Route::prefix('auth')->group(function () {
-    Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/otp/verify', [AuthController::class, 'verifyOtp']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
     Route::post('/otp/resend', [AuthController::class, 'resendOtp'])->middleware('throttle:5,60');
-    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 
     Route::middleware(['auth:sanctum', 'update_last_seen'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -111,5 +111,5 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin', 'update_last_seen'])
     });
 
 // ── Broadcasting auth (Sanctum-protected, under /api so CORS covers it) ──────
-Route::middleware(['auth:sanctum'])
+Route::middleware(['auth:sanctum', 'active'])
     ->post('/broadcasting/auth', [\Illuminate\Broadcasting\BroadcastController::class, 'authenticate']);

@@ -13,7 +13,7 @@ class CleanOrphanMedia extends Command
 
     public function handle(): void
     {
-        $disk    = config('filesystems.disk');
+        $disk    = config('filesystems.default');
         $objects = Storage::disk($disk)->allFiles('media');
         $deleted = 0;
 

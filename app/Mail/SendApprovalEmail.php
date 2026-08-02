@@ -32,7 +32,7 @@ class SendApprovalEmail extends Mailable implements ShouldQueue
 
     public function content(): Content
     {
-        $loginUrl  = env('APP_FRONTEND_URL', 'http://localhost:5173') . '/login';
+        $loginUrl  = config('app.frontend_url') . '/login';
         $name      = e($this->user->name);
 
         return new Content(
