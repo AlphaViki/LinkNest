@@ -5,7 +5,7 @@
     <InstallBanner v-if="installPromptEvent || isIosNotStandalone" :event="installPromptEvent" :is-ios="isIosNotStandalone" @dismiss="installPromptEvent = null" />
 
     <div v-if="authStore.isNavigating" class="splash-screen">
-      <div class="splash-logo">LinkNest</div>
+      <div class="splash-logo">{{ APP_NAME }}</div>
       <div class="spinner"></div>
     </div>
     <router-view v-else />
@@ -21,6 +21,7 @@ import OfflineBanner from './components/OfflineBanner.vue'
 import Toast         from './components/Toast.vue'
 import InstallBanner from './components/InstallBanner.vue'
 import api from './utils/api'
+import { APP_NAME } from './utils/appName'
 
 const authStore  = useAuthStore()
 const usersStore = useUsersStore()
@@ -65,7 +66,7 @@ function stopPing() {
 
 function updateTitle() {
   const count = notifStore.totalUnread
-  document.title = count > 0 ? `(${count}) LinkNest` : 'LinkNest'
+  document.title = count > 0 ? `(${count}) ${APP_NAME}` : APP_NAME
 }
 
 // ── Lifecycle ──────────────────────────────────────────────────────────────

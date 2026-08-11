@@ -138,9 +138,12 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   async function markAsRead(convId) {
+    // Always notify the server: when the chat is already open and a message
+    // arrives live, unread_count is still 0 locally, but the message must still
+    // be marked read so the sender gets the receipt. The endpoint is idempotent
+    // (only unread messages from the other user are touched).
+    await api.post(`/api/conversations/${convId}/messages/read`).catch(() => {})
     const conv = conversations.value.find(c => c.id === convId)
-    if (!conv || conv.unread_count === 0) return
-    await api.post(`/api/conversations/${convId}/messages/read`)
     if (conv) conv.unread_count = 0
   }
 

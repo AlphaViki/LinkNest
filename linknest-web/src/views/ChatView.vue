@@ -11,8 +11,10 @@
         @back="closeChat"
       />
       <div v-else class="no-chat">
-        <p>Select a conversation or invite a friend to start chatting.</p>
-        <button class="btn" @click="showInviteModal = true">+ Invite friend</button>
+        <div class="no-chat-card">
+          <p>Select a conversation or invite a friend to start chatting.</p>
+          <button class="btn" @click="showInviteModal = true">+ Invite friend</button>
+        </div>
       </div>
     </div>
 
@@ -93,13 +95,29 @@ function closeChat() {
 .no-chat {
   flex: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
-  color: #9ca3af;
-  text-align: center;
   padding: 2rem;
+  background:
+    linear-gradient(rgba(243, 244, 246, 0.35), rgba(243, 244, 246, 0.55)),
+    url('../assets/home-bg.jpg') center / cover no-repeat;
+}
+
+.no-chat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+  max-width: 360px;
+  background: transparent;
+}
+.no-chat-card p {
+  margin: 0;
+  color: #374151;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9);
 }
 
 @media (max-width: 767px) {

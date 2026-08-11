@@ -16,7 +16,7 @@
 
       <!-- Options menu -->
       <div class="options-wrap">
-        <button class="options-btn" @click="showOptions = !showOptions" title="Options">•••</button>
+        <button class="options-btn" @click.stop="showOptions = !showOptions" title="Options">•••</button>
         <div v-if="showOptions" class="options-menu" v-click-outside="() => showOptions = false">
           <button class="opt-item" @click="doDisconnect">Disconnect</button>
           <button v-if="!blockStatus.i_blocked" class="opt-item danger" @click="doBlock">
@@ -269,7 +269,9 @@ async function doUnblock() {
 const vClickOutside = {
   mounted(el, binding) {
     el._outside = (e) => { if (!el.contains(e.target)) binding.value(e) }
-    document.addEventListener('click', el._outside)
+    // Register on the next tick so the very click that opened the menu can't
+    // immediately trigger the outside-handler and close it again.
+    setTimeout(() => document.addEventListener('click', el._outside), 0)
   },
   unmounted(el) { document.removeEventListener('click', el._outside) },
 }

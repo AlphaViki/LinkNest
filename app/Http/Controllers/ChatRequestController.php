@@ -49,8 +49,9 @@ class ChatRequestController extends Controller
             ->merge($blockedMe)
             ->unique();
 
-        $users = User::where('role', 'chat_user')
-            ->where('status', User::STATUS_ACTIVE)
+        // Any active user is discoverable (admins included) — self is already in
+        // $excludeIds, along with connected/pending/cooling/blocked users.
+        $users = User::where('status', User::STATUS_ACTIVE)
             ->whereNotIn('id', $excludeIds)
             ->get()
             ->map(fn($u) => [

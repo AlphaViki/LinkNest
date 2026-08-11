@@ -29,10 +29,11 @@ class NotifyMediaExpiring extends Command
             $senderName = $sender?->name ?? 'Someone';
             $url        = '/chat/' . $conv->id;
             $pushBody   = "Media in your chat with {$senderName} expires in 24 hours";
+            $app        = config('app.name');
 
             foreach ([$sender, $other] as $user) {
                 if (!$user) { continue; }
-                SendWebPushNotification::dispatch($user->id, 'LinkNest', $pushBody, $url)
+                SendWebPushNotification::dispatch($user->id, $app, $pushBody, $url)
                     ->onQueue('notifications');
                 Mail::to($user->email)->queue(new MediaExpiringMail($user, $senderName, $url));
             }

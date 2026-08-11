@@ -12,7 +12,9 @@
       "PowerShell(php artisan tinker --execute='$u=\\\\App\\\\Models\\\\User::where\\(\"email\",\"vigneshrvikram54@gmail.com\"\\)->first\\(\\); echo \"status=\".$u->status.\" role=\".$u->role.\" pwcheck=\".\\(\\\\Illuminate\\\\Support\\\\Facades\\\\Hash::check\\(\"password\",$u->password\\)?\"OK\":\"FAIL\"\\);')",
       "PowerShell(php artisan tinker _fixpw.php)",
       "Bash(php -r ' *)",
-      "Bash(php artisan *)"
+      "Bash(php artisan *)",
+      "Read(//c/Users/Vignesh R/Documents/Logo/home_page_suggestion/**)",
+      "Read(//c/Users/Vignesh R/Documents/Logo/**)"
     ]
   }
 }

@@ -52,6 +52,20 @@ class BroadcastTest extends TestCase
         Event::assertDispatched(MessageRead::class);
     }
 
+    public function test_marking_read_with_nothing_unread_does_not_broadcast(): void
+    {
+        Event::fake();
+        $me    = User::factory()->active()->create();
+        $other = User::factory()->active()->create();
+        $conv  = $this->conversation($me, $other);
+        // Only my own message — nothing unread from the other user.
+        Message::factory()->create(['conversation_id' => $conv->id, 'sender_id' => $me->id]);
+
+        $this->actingAs($me)->postJson("/api/conversations/{$conv->id}/messages/read")->assertStatus(200);
+
+        Event::assertNotDispatched(MessageRead::class);
+    }
+
     public function test_marking_delivered_dispatches_message_delivered(): void
     {
         Event::fake();

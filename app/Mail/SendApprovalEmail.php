@@ -26,20 +26,21 @@ class SendApprovalEmail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your LinkNest account has been approved',
+            subject: 'Your ' . config('app.name') . ' account has been approved',
         );
     }
 
     public function content(): Content
     {
+        $app       = e(config('app.name'));
         $loginUrl  = config('app.frontend_url') . '/login';
         $name      = e($this->user->name);
 
         return new Content(
             htmlString: "
                 <p>Hi {$name},</p>
-                <p>Great news — your LinkNest account has been approved. You can now log in and start chatting with your friends.</p>
-                <p><a href=\"{$loginUrl}\">Log in to LinkNest &rarr;</a></p>
+                <p>Great news — your {$app} account has been approved. You can now log in and start chatting with your friends.</p>
+                <p><a href=\"{$loginUrl}\">Log in to {$app} &rarr;</a></p>
             "
         );
     }

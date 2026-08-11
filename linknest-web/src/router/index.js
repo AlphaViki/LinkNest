@@ -39,11 +39,10 @@ function redirectForUser(user, to, next) {
     return to.name === 'pending' ? next() : next({ name: 'pending' })
   }
   if (PUBLIC_ROUTES.has(to.name) || to.name === 'pending') {
+    // Default landing after login: admins → dashboard, users → chat.
     return next({ name: user.role === 'admin' ? 'admin' : 'chat' })
   }
-  if (user.role === 'admin' && !to.path.startsWith('/admin')) {
-    return next({ name: 'admin' })
-  }
+  // Admins may roam freely (chat + dashboard); regular users stay out of /admin.
   if (user.role === 'chat_user' && to.path.startsWith('/admin')) {
     return next({ name: 'chat' })
   }

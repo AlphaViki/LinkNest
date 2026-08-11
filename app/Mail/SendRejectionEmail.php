@@ -26,18 +26,19 @@ class SendRejectionEmail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Update on your LinkNest account request',
+            subject: 'Update on your ' . config('app.name') . ' account request',
         );
     }
 
     public function content(): Content
     {
+        $app  = e(config('app.name'));
         $name = e($this->user->name);
 
         return new Content(
             htmlString: "
                 <p>Hi {$name},</p>
-                <p>After reviewing your request, we're unable to approve your LinkNest account at this time.</p>
+                <p>After reviewing your request, we're unable to approve your {$app} account at this time.</p>
                 <p>If you believe this is an error, please contact the person who invited you.</p>
             "
         );

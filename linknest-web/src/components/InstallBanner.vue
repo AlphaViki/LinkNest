@@ -4,7 +4,7 @@
       <!-- iOS instructions -->
       <template v-if="isIos">
         <div class="install-text">
-          <strong>Add LinkNest to your home screen</strong>
+          <strong>Add {{ APP_NAME }} to your home screen</strong>
           <span>Tap the Share button <span class="ios-icon">⎙</span>, then "Add to Home Screen".</span>
         </div>
         <button class="install-btn ghost" @click="dismiss">Got it</button>
@@ -13,7 +13,7 @@
       <!-- Android / desktop native prompt -->
       <template v-else>
         <div class="install-text">
-          <strong>Install LinkNest</strong>
+          <strong>Install {{ APP_NAME }}</strong>
           <span>Add it to your home screen for faster access.</span>
         </div>
         <div class="install-actions">
@@ -27,6 +27,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { APP_NAME } from '../utils/appName'
 
 const props = defineProps({
   event: { type: Object, default: null },

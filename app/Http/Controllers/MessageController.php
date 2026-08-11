@@ -200,6 +200,12 @@ class MessageController extends Controller
 
         $ids = $unread->pluck('id');
 
+        // Nothing unread — skip the empty read broadcast. The client posts on
+        // every open / live receive, so this endpoint is hit even when all read.
+        if ($ids->isEmpty()) {
+            return $this->success(null, 'Marked as read.');
+        }
+
         Message::whereIn('id', $ids)->update(['read_at' => $now]);
 
         // Set media_expires_at = read_at + 7 days for media messages being read for the first time

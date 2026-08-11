@@ -1,5 +1,5 @@
 <template>
-  <div class="chat-mod">
+  <div class="chat-mod" :class="{ 'has-selection': selectedId }">
     <div class="conv-panel">
       <div class="panel-header">
         <input v-model="search" type="search" class="search-input" placeholder="Search conversations…" />
@@ -31,6 +31,9 @@
     <div class="msg-panel">
       <div v-if="!selectedId" class="muted-msg" style="padding:2rem;">Select a conversation to view messages.</div>
       <template v-else>
+        <div class="msg-back-bar">
+          <button class="back-btn" @click="selectedId = null">‹ Conversations</button>
+        </div>
         <div class="msg-list" ref="msgListRef">
           <div v-if="msgMeta.has_more" style="text-align:center;padding:0.5rem;">
             <button class="load-more-btn" :disabled="loadingMore" @click="loadMore">
@@ -158,4 +161,26 @@ function formatDate(iso) {
 
 .muted-msg { color: #9ca3af; font-size: 0.875rem; }
 .load-more-btn { background: none; border: 1px solid #d1d5db; border-radius: 0.375rem; padding: 0.25rem 0.75rem; font-size: 0.8125rem; cursor: pointer; }
+
+/* Mobile back bar — hidden on desktop where both panels are always visible. */
+.msg-back-bar { display: none; }
+.back-btn {
+  background: none; border: none; cursor: pointer;
+  color: #0C447C; font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0;
+}
+
+/* Below 640px the two panels can't sit side-by-side (the message pane collapses
+   to a few px and text wraps one letter per line). Switch to a master-detail:
+   show the list full-width, and the messages full-width once one is selected. */
+@media (max-width: 640px) {
+  .conv-panel { width: 100%; border-right: none; }
+  .msg-panel  { display: none; }
+  .chat-mod.has-selection .conv-panel { display: none; }
+  .chat-mod.has-selection .msg-panel  { display: flex; }
+  .msg-back-bar {
+    display: flex; align-items: center;
+    padding: 0.5rem 0.75rem; border-bottom: 1px solid #e5e7eb;
+    flex-shrink: 0;
+  }
+}
 </style>

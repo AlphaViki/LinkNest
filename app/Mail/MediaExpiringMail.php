@@ -27,7 +27,7 @@ class MediaExpiringMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Media in your LinkNest chat expires soon');
+        return new Envelope(subject: 'Media in your ' . config('app.name') . ' chat expires soon');
     }
 
     public function content(): Content

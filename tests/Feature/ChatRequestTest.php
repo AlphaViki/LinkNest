@@ -118,6 +118,18 @@ class ChatRequestTest extends TestCase
         $this->assertContains($available->id, $ids);
     }
 
+    public function test_available_users_includes_active_admins(): void
+    {
+        // Admins are full chat participants and must be discoverable.
+        $user  = User::factory()->active()->create();
+        $admin = User::factory()->admin()->create();
+
+        $ids = collect($this->actingAs($user)->getJson('/api/users/available')->json('data'))
+            ->pluck('id')->toArray();
+
+        $this->assertContains($admin->id, $ids);
+    }
+
     // â”€â”€ Incoming Requests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public function test_incoming_returns_pending_requests_addressed_to_user(): void

@@ -43,10 +43,11 @@ class AdminController extends Controller
 
         Mail::to($user->email)->queue((new SendApprovalEmail($user))->onQueue('emails'));
 
+        $app = config('app.name');
         SendWebPushNotification::dispatch(
             $user->id,
-            'LinkNest',
-            'Your LinkNest account is approved!',
+            $app,
+            "Your {$app} account is approved!",
             '/chat'
         )->onQueue('notifications');
 
@@ -72,10 +73,11 @@ class AdminController extends Controller
 
         Mail::to($user->email)->queue((new SendRejectionEmail($user))->onQueue('emails'));
 
+        $app = config('app.name');
         SendWebPushNotification::dispatch(
             $user->id,
-            'LinkNest',
-            'Your LinkNest account was not approved.',
+            $app,
+            "Your {$app} account was not approved.",
             '/'
         )->onQueue('notifications');
 

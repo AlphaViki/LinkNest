@@ -1,4 +1,4 @@
-// Generates LinkNest PWA icons (brand background + white chat bubble) with no
+// Generates the app's PWA icons (brand background + white chat bubble) with no
 // external deps — raw PNG encoding via Node's built-in zlib.
 const zlib = require('zlib')
 const fs   = require('fs')

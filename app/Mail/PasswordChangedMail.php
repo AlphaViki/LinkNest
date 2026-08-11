@@ -19,7 +19,7 @@ class PasswordChangedMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your LinkNest password has been changed');
+        return new Envelope(subject: 'Your ' . config('app.name') . ' password has been changed');
     }
 
     public function content(): Content

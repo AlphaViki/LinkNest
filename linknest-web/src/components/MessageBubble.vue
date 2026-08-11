@@ -1,13 +1,16 @@
 <template>
-  <div :class="['bubble-wrap', isMine ? 'mine' : 'theirs']" :data-msg-id="msg.id">
+  <div
+    :class="['bubble-wrap', isMine ? 'mine' : 'theirs']"
+    :data-msg-id="msg.id"
+    @mouseenter="hovered = true"
+    @mouseleave="hovered = false; showPicker = false"
+  >
     <!-- Date separator -->
     <div v-if="showDate" class="date-sep">{{ formatDate(msg.created_at) }}</div>
 
     <!-- Bubble + context trigger -->
     <div
       class="bubble-outer"
-      @mouseenter="hovered = true"
-      @mouseleave="hovered = false; showPicker = false"
       @contextmenu.prevent="onRightClick"
       @touchstart="onTouchStart"
       @touchend="onTouchEnd"

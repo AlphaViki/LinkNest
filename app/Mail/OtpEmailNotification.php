@@ -30,7 +30,7 @@ class OtpEmailNotification extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your LinkNest login code',
+            subject: 'Your ' . config('app.name') . ' login code',
         );
     }
 

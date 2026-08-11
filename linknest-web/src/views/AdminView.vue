@@ -2,10 +2,13 @@
   <div class="admin-layout">
     <header class="admin-header">
       <div class="admin-bar-inner">
-        <span class="admin-brand">LinkNest Admin</span>
-        <button class="logout-btn" @click="handleLogout" :disabled="loggingOut">
-          {{ loggingOut ? 'Logging out…' : 'Log out' }}
-        </button>
+        <span class="admin-brand">{{ APP_NAME }} Admin</span>
+        <div class="admin-header-actions">
+          <button class="chats-btn" @click="router.push({ name: 'chat' })">My Chats</button>
+          <button class="logout-btn" @click="handleLogout" :disabled="loggingOut">
+            {{ loggingOut ? 'Logging out…' : 'Log out' }}
+          </button>
+        </div>
       </div>
     </header>
 
@@ -41,6 +44,7 @@ import ApprovalTab  from '../components/ApprovalTab.vue'
 import UsersTab     from '../components/UsersTab.vue'
 import InvitesTab   from '../components/InvitesTab.vue'
 import ChatTab      from '../components/ChatTab.vue'
+import { APP_NAME } from '../utils/appName'
 
 const route      = useRoute()
 const router     = useRouter()
@@ -93,6 +97,8 @@ async function handleLogout() {
 
 .admin-brand { font-weight: 700; font-size: 1.125rem; }
 
+.admin-header-actions { display: flex; align-items: center; gap: 0.5rem; }
+
 .logout-btn {
   background: rgba(255,255,255,0.9);
   border: none;
@@ -105,6 +111,18 @@ async function handleLogout() {
 }
 .logout-btn:hover    { background: white; }
 .logout-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.chats-btn {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.7);
+  color: white;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.chats-btn:hover { background: rgba(255,255,255,0.15); }
 
 .admin-tabs {
   background: white;

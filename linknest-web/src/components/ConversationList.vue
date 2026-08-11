@@ -8,6 +8,12 @@
         </div>
       </RouterLink>
       <span class="sidebar-title">Chats</span>
+      <RouterLink
+        v-if="authStore.user?.role === 'admin'"
+        to="/admin"
+        class="admin-link"
+        title="Admin dashboard"
+      >Admin</RouterLink>
       <button class="icon-btn" title="New conversation" @click="showStartModal = true">＋</button>
     </div>
 
@@ -194,6 +200,15 @@ defineExpose({ scrollToRequests })
   display: flex; align-items: center; justify-content: center;
 }
 .icon-btn:hover { background: #dbeafe; }
+
+.admin-link {
+  flex-shrink: 0;
+  font-size: 0.8125rem; font-weight: 600;
+  color: #0C447C; text-decoration: none;
+  padding: 0.25rem 0.5rem; border-radius: 0.375rem;
+  background: #eff6ff;
+}
+.admin-link:hover { background: #dbeafe; }
 
 .search-wrap { padding: 0.5rem 0.75rem; border-bottom: 1px solid #e5e7eb; }
 .search-input {

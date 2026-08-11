@@ -1,6 +1,6 @@
 <template>
   <div class="card">
-    <h2 style="margin-bottom: 1.5rem; text-align: center;">Welcome to LinkNest</h2>
+    <h2 style="margin-bottom: 1.5rem; text-align: center;">Welcome to {{ APP_NAME }}</h2>
 
     <div v-if="flashMessage" class="alert alert-info" style="margin-bottom: 1rem;">
       {{ flashMessage }}
@@ -56,6 +56,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { APP_NAME } from '../utils/appName'
 
 const email = ref('')
 const password = ref('')
