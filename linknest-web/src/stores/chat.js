@@ -193,11 +193,13 @@ export const useChatStore = defineStore('chat', () => {
 
     const msgs = messages.value[event.conversation_id]
     if (!msgs) return
-    msgs.forEach(m => {
+    const updated = msgs.map(m => {
       if (m.sender_id === authStore.user?.id && !m.read_at) {
-        m.read_at = event.read_at
+        return { ...m, read_at: event.read_at }
       }
+      return m
     })
+    messages.value = { ...messages.value, [event.conversation_id]: updated }
   }
 
   function handleMessageDeleted(event) {
@@ -206,10 +208,16 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   function handleReactionUpdated(event) {
-    const msgs = messages.value[event.conversation_id ?? findConvForMessage(event.message_id)]
+    const convId = event.conversation_id ?? findConvForMessage(event.message_id)
+    if (!convId) return
+    const msgs = messages.value[convId]
     if (!msgs) return
-    const msg = msgs.find(m => m.id === event.message_id)
-    if (msg) msg.reactions = event.reactions
+    const index = msgs.findIndex(m => m.id === event.message_id)
+    if (index !== -1) {
+      const updated = [...msgs]
+      updated[index] = { ...updated[index], reactions: event.reactions }
+      messages.value = { ...messages.value, [convId]: updated }
+    }
   }
 
   function handleUserTyping(event) {
@@ -235,12 +243,12 @@ export const useChatStore = defineStore('chat', () => {
   function subscribeToConversation(convId) {
     if (echoSubs[convId] || !globalThis.Echo) return
     echoSubs[convId] = globalThis.Echo.private(`conversation.${convId}`)
-      .listen('MessageSent',      handleIncomingMessage)
-      .listen('MessageDelivered', handleDelivered)
-      .listen('MessageRead',      handleRead)
-      .listen('MessageDeleted',   handleMessageDeleted)
-      .listen('ReactionUpdated',  handleReactionUpdated)
-      .listen('UserTyping',       handleUserTyping)
+      .listen('.MessageSent',      handleIncomingMessage)
+      .listen('.MessageDelivered', handleDelivered)
+      .listen('.MessageRead',      handleRead)
+      .listen('.MessageDeleted',   handleMessageDeleted)
+      .listen('.ReactionUpdated',  handleReactionUpdated)
+      .listen('.UserTyping',       handleUserTyping)
   }
 
   function unsubscribeAll() {
@@ -283,25 +291,24 @@ export const useChatStore = defineStore('chat', () => {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   function pushMessage(convId, msg) {
-    if (!messages.value[convId]) messages.value[convId] = []
-    const arr = messages.value[convId]
-    if (arr.some(m => m.id === msg.id)) return
+    const currentList = messages.value[convId] ? [...messages.value[convId]] : []
+    if (currentList.some(m => m.id === msg.id)) return
 
     // Fast path: normal in-order arrival appends at the end.
-    if (arr.length === 0 || msg.id > arr[arr.length - 1].id) {
-      arr.push(msg)
-      return
+    if (currentList.length === 0 || msg.id > currentList[currentList.length - 1].id) {
+      currentList.push(msg)
+    } else {
+      // Out-of-order (e.g. reconnect catch-up racing a live event): binary-insert
+      // by id so the timeline never renders out of sequence.
+      let lo = 0, hi = currentList.length
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (currentList[mid].id < msg.id) lo = mid + 1
+        else hi = mid
+      }
+      currentList.splice(lo, 0, msg)
     }
-
-    // Out-of-order (e.g. reconnect catch-up racing a live event): binary-insert
-    // by id so the timeline never renders out of sequence.
-    let lo = 0, hi = arr.length
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1
-      if (arr[mid].id < msg.id) lo = mid + 1
-      else hi = mid
-    }
-    arr.splice(lo, 0, msg)
+    messages.value = { ...messages.value, [convId]: currentList }
   }
 
   function updateConversationLatest(convId, msg) {
@@ -313,10 +320,14 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   function updateMessageField(convId, messageId, field, value) {
-    const msgs = messages.value[convId]
-    if (!msgs) return
-    const msg = msgs.find(m => m.id === messageId)
-    if (msg) msg[field] = value
+    const msgsArr = messages.value[convId]
+    if (!msgsArr) return
+    const index = msgsArr.findIndex(m => m.id === messageId)
+    if (index !== -1) {
+      const updated = [...msgsArr]
+      updated[index] = { ...updated[index], [field]: value }
+      messages.value = { ...messages.value, [convId]: updated }
+    }
   }
 
   function findConvForMessage(messageId) {

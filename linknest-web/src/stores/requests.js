@@ -47,7 +47,7 @@ export const useRequestsStore = defineStore('requests', () => {
     if (!globalThis.Echo || !authStore.user) return
 
     globalThis.Echo.private(`presence.${authStore.user.id}`)
-      .listen('ChatRequestReceived', (e) => {
+      .listen('.ChatRequestReceived', (e) => {
         if (!incoming.value.find(r => r.id === e.request_id)) {
           incoming.value.unshift({
             id: e.request_id,
@@ -56,11 +56,11 @@ export const useRequestsStore = defineStore('requests', () => {
           })
         }
       })
-      .listen('ChatRequestAccepted', (e) => {
+      .listen('.ChatRequestAccepted', (e) => {
         outgoing.value = outgoing.value.filter(r => r.id !== e.request_id)
         // conversation will arrive via ConversationStarted
       })
-      .listen('ConversationStarted', (e) => {
+      .listen('.ConversationStarted', (e) => {
         chatStore.addConversation({
           id:             e.conversation_id,
           origin:         e.origin,

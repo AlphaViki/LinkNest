@@ -143,8 +143,8 @@ onMounted(async () => {
 // Infinite scroll: load older messages when the top sentinel becomes visible
 useInfiniteScroll(sentinelRef, msgListRef, loadMore, hasMore)
 
-watch(msgs, async (cur, prev) => {
-  if (cur.length > prev.length && pinToBottom.value) {
+watch(() => msgs.value.length, async (newLen, oldLen) => {
+  if (newLen > oldLen && pinToBottom.value) {
     await nextTick()
     scrollToBottom()
   }

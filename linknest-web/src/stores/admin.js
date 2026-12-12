@@ -63,7 +63,7 @@ export const useAdminStore = defineStore('admin', () => {
   function subscribeToNotifications() {
     if (!globalThis.Echo) return
     globalThis.Echo.private('admin.notifications')
-      .listen('PendingUserRegistered', (e) => {
+      .listen('.PendingUserRegistered', (e) => {
         if (!pendingUsers.value.find(u => u.id === e.user.id)) {
           pendingUsers.value.unshift(e.user)
         }
