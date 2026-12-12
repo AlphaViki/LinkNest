@@ -245,6 +245,41 @@ class ChatRequestTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_store_rejects_duplicate_pending_request(): void
+    {
+        Event::fake();
+
+        $user  = User::factory()->active()->create();
+        $other = User::factory()->active()->create();
+
+        $this->actingAs($user)->postJson('/api/chat-requests', ['receiver_id' => $other->id])
+            ->assertStatus(200);
+
+        // Re-sending while the first is still pending must not stack a second row.
+        $this->actingAs($user)->postJson('/api/chat-requests', ['receiver_id' => $other->id])
+            ->assertStatus(422)
+            ->assertJson(['success' => false, 'code' => 'REQUEST_PENDING']);
+
+        $this->assertEquals(1, ChatRequest::where('sender_id', $user->id)
+            ->where('receiver_id', $other->id)->count());
+    }
+
+    public function test_store_rejects_request_to_already_connected_user(): void
+    {
+        $user  = User::factory()->active()->create();
+        $other = User::factory()->active()->create();
+        $this->makeConversation($user, $other);
+
+        $this->actingAs($user)->postJson('/api/chat-requests', ['receiver_id' => $other->id])
+            ->assertStatus(422)
+            ->assertJson(['success' => false, 'code' => 'ALREADY_CONNECTED']);
+
+        $this->assertDatabaseMissing('chat_requests', [
+            'sender_id'   => $user->id,
+            'receiver_id' => $other->id,
+        ]);
+    }
+
     // â”€â”€ Accept â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     public function test_accept_creates_conversation_and_marks_request_accepted(): void

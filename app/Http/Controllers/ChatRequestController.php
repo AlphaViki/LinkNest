@@ -107,6 +107,19 @@ class ChatRequestController extends Controller
             return $this->error('Cannot send a request to this user.', 'BLOCKED', 422);
         }
 
+        // Already connected — a request would be meaningless and would put a
+        // duplicate entry in the receiver's list. availableUsers() already hides
+        // these people; enforce the same rule on the write path.
+        $alreadyConnected = Conversation::where(function ($q) use ($me, $receiverId) {
+            $q->where('user1_id', $me->id)->where('user2_id', $receiverId);
+        })->orWhere(function ($q) use ($me, $receiverId) {
+            $q->where('user1_id', $receiverId)->where('user2_id', $me->id);
+        })->exists();
+
+        if ($alreadyConnected) {
+            return $this->error('You are already connected with this user.', 'ALREADY_CONNECTED', 422);
+        }
+
         // Check for mutual pending request — auto-accept both
         $reverse = ChatRequest::where('sender_id', $receiverId)
             ->where('receiver_id', $me->id)
@@ -121,6 +134,18 @@ class ChatRequestController extends Controller
             $this->dispatchRealtime(new ConversationStarted($conversation, User::find($receiverId), $me->id, 'request'));
 
             return $this->success(['auto_accepted' => true, 'conversation_id' => $conversation->id]);
+        }
+
+        // Re-sending while a request is still pending would stack duplicate rows
+        // in the receiver's list and fire another broadcast + push notification
+        // each time. Return the existing request instead of creating a second one.
+        $existing = ChatRequest::where('sender_id', $me->id)
+            ->where('receiver_id', $receiverId)
+            ->where('status', 0)
+            ->first();
+
+        if ($existing) {
+            return $this->error('You already have a pending request to this user.', 'REQUEST_PENDING', 422);
         }
 
         $chatRequest = ChatRequest::create([

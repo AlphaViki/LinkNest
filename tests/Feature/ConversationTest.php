@@ -154,4 +154,46 @@ class ConversationTest extends TestCase
         $this->actingAs($user)->postJson('/api/conversations', ['user_id' => $other->id])
             ->assertStatus(403);
     }
+
+    // ── Block / unblock round trip ──────────────────────────────────────────────
+
+    public function test_unblock_reopens_the_conversation(): void
+    {
+        $user  = User::factory()->active()->create();
+        $other = User::factory()->active()->create();
+        $conv  = $this->makeConversation($user, $other);
+
+        $this->actingAs($user)->postJson("/api/conversations/{$conv->id}/block")
+            ->assertStatus(200);
+        $this->assertNotNull($conv->fresh()->disconnected_at);
+
+        $this->actingAs($user)->postJson("/api/conversations/{$conv->id}/unblock")
+            ->assertStatus(200);
+
+        // Unblocking must clear disconnected_at, otherwise the thread stays
+        // CONV_CLOSED and vanishes from both sidebars permanently.
+        $this->assertNull($conv->fresh()->disconnected_at);
+
+        $this->actingAs($other)->postJson("/api/conversations/{$conv->id}/messages", [
+            'type' => 'text',
+            'body' => 'back in business',
+        ])->assertStatus(200);
+    }
+
+    public function test_unblock_keeps_conversation_closed_while_other_side_still_blocks(): void
+    {
+        $user  = User::factory()->active()->create();
+        $other = User::factory()->active()->create();
+        $conv  = $this->makeConversation($user, $other);
+
+        // Both sides block each other.
+        $this->actingAs($user)->postJson("/api/conversations/{$conv->id}/block")->assertStatus(200);
+        $this->actingAs($other)->postJson("/api/conversations/{$conv->id}/block")->assertStatus(200);
+
+        // Only one side lifts their block — the conversation must stay closed.
+        $this->actingAs($user)->postJson("/api/conversations/{$conv->id}/unblock")
+            ->assertStatus(200);
+
+        $this->assertNotNull($conv->fresh()->disconnected_at);
+    }
 }

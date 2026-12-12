@@ -100,6 +100,17 @@ class ConversationController extends Controller
 
         Block::where('blocker_id', $me->id)->where('blocked_id', $otherId)->delete();
 
+        // block() closes the conversation alongside creating the Block row, so
+        // unblocking has to reopen it — otherwise the thread stays CONV_CLOSED
+        // and disappears from both sidebars permanently, with no way back.
+        // Only reopen once nobody is blocking: if the other side still has a
+        // block on us, the conversation must stay closed.
+        $stillBlocked = Block::where('blocker_id', $otherId)->where('blocked_id', $me->id)->exists();
+
+        if (!$stillBlocked && $conv->disconnected_at) {
+            $conv->update(['disconnected_at' => null]);
+        }
+
         return $this->success(null);
     }
 

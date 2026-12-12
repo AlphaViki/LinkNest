@@ -136,7 +136,6 @@ Body: {
 Every time a message with a `file_path` is returned from the API, a fresh signed URL must be generated. This applies to:
 - `GET /api/conversations/{id}/messages` — each message with a file gets a fresh signed URL
 - `MessageSent` broadcast event — includes the signed URL at broadcast time
-- `GET /api/admin/conversations/{id}/messages` — admin view also gets signed URLs
 
 Signed URL generation:
 ```php
@@ -195,14 +194,7 @@ Add `expiry_notified_at` nullable timestamp column to `messages` table via migra
 - Cross-references against `messages.file_path`
 - Deletes any S3 object older than 24 hours with no matching DB row (orphan from failed inserts)
 
-### 6. Backend — Admin Media Moderation
-
-Update `GET /api/admin/conversations/{id}/messages`:
-- Admin can see all media messages with signed URLs
-- Expired media shown with `file_url = null` (tombstone — same as users)
-- Admin has no special ability to extend expiry or retrieve expired files
-
-### 7. Frontend — Image Messages
+### 6. Frontend — Image Messages
 
 **Sending:**
 - Image icon in `MessageInput.vue` opens file picker (JPEG/PNG/WebP/GIF, max 20 MB)
@@ -227,7 +219,7 @@ Update `GET /api/admin/conversations/{id}/messages`:
 - If `media_expires_at` is within 24 hours: show warning label below thumbnail: `"Expires in Xh — save now"`
 - Download button prominently visible
 
-### 8. Frontend — Video Messages
+### 7. Frontend — Video Messages
 
 **Sending:**
 - Video icon in `MessageInput.vue` opens file picker (MP4/WebM/MOV, max 20 MB)
@@ -241,7 +233,7 @@ Update `GET /api/admin/conversations/{id}/messages`:
 
 **Note:** No server-side transcoding in Phase 6. Users are advised to compress large videos before sending. The 20 MB limit naturally restricts duration.
 
-### 9. Frontend — File Attachments
+### 8. Frontend — File Attachments
 
 **Sending:**
 - Paperclip icon in `MessageInput.vue` opens file picker (PDF/DOCX/XLSX/PPTX/TXT/CSV/ZIP/RAR, max 20 MB)
@@ -256,7 +248,7 @@ Update `GET /api/admin/conversations/{id}/messages`:
 - Use a simple map of MIME type → icon name from a free icon library already in the project
 - PDF → red document icon, ZIP → archive icon, Word/Excel/PPT → their respective icons, generic file → default
 
-### 10. Frontend — MessageInput Updates
+### 9. Frontend — MessageInput Updates
 
 **`MessageInput.vue`** additions for Phase 6:
 - Image icon, video icon, paperclip icon in the input toolbar
@@ -273,7 +265,7 @@ Update `GET /api/admin/conversations/{id}/messages`:
   - File: `📎 {filename}`
   - Expired: `📎 Media (expired)`
 
-### 11. Frontend — Message Bubble Updates
+### 10. Frontend — Message Bubble Updates
 
 **`MessageBubble.vue`** — add media rendering branches:
 
@@ -290,7 +282,7 @@ For all media types:
 - If `is_deleted == true`: show "This message was deleted" (same as text)
 - Expiry countdown warning when `media_expires_at` is within 24 hours
 
-### 12. Frontend — Pinia Store Updates
+### 11. Frontend — Pinia Store Updates
 
 **`chat.js`** additions:
 - On `MessageSent` event: if `file_url` is set, store the signed URL in the message object

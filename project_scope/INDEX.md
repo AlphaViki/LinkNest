@@ -132,13 +132,12 @@ Every tool listed here must be installed and understood before Phase 1 begins. M
 | Invite system + email | 2 |
 | User registration via invite token | 2 |
 | Admin approval / rejection | 2 |
-| Admin dashboard (approval, users, invites, chat tabs) | 2 |
+| Admin dashboard (approval, users, invites tabs) | 2 |
 | Auto-connect inviter ↔ invitee on approval | 2 |
 | Real-time text messaging | 3 |
 | Two-tier connection system (invite auto-connect + chat requests) | 3 |
 | Delivery ticks (sent / delivered / read) | 3 |
 | Cursor-based message pagination + reconnect catch-up | 3 |
-| Admin chat moderation (read-only) | 3 |
 | Message reactions, reply, unsend (5-min window) | 4 |
 | Typing indicator | 4 |
 | User profile (name, avatar, password) | 4 |

@@ -9,9 +9,7 @@ use App\Mail\SendRejectionEmail;
 use App\Models\Conversation;
 use App\Models\Invite;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
-use App\Http\Controllers\MessageController;
 
 class AdminController extends Controller
 {
@@ -119,62 +117,6 @@ class AdminController extends Controller
         $user->update(['status' => User::STATUS_ACTIVE]);
 
         return $this->success(null, 'User activated.');
-    }
-
-    public function adminConversations(Request $request)
-    {
-        $page     = max(1, (int) $request->query('page', 1));
-        $perPage  = 25;
-
-        $total = Conversation::count();
-
-        $conversations = Conversation::with(['user1:id,name,avatar', 'user2:id,name,avatar', 'latestMessage'])
-            ->latest()
-            ->offset(($page - 1) * $perPage)
-            ->limit($perPage)
-            ->get()
-            ->map(function ($conv) {
-                $latest     = $conv->latestMessage;
-                $latestBody = null;
-                if ($latest) {
-                    $latestBody = $latest->deleted_at ? null : $latest->body;
-                }
-                return [
-                    'id'             => $conv->id,
-                    'origin'         => $conv->origin,
-                    'user1'          => ['id' => $conv->user1->id, 'name' => $conv->user1->name, 'avatar_url' => $conv->user1->avatar_url],
-                    'user2'          => ['id' => $conv->user2->id, 'name' => $conv->user2->name, 'avatar_url' => $conv->user2->avatar_url],
-                    'latest_message' => $latest ? ['body' => $latestBody, 'created_at' => $latest->created_at] : null,
-                    'created_at'     => $conv->created_at,
-                ];
-            });
-
-        return response()->json([
-            'success' => true,
-            'data'    => $conversations,
-            'meta'    => ['total' => $total, 'page' => $page, 'per_page' => $perPage, 'last_page' => (int) ceil($total / $perPage)],
-        ]);
-    }
-
-    public function adminMessages(Request $request, int $id)
-    {
-        $conv  = Conversation::findOrFail($id);
-        $query = $conv->messages()->withTrashed()->with('sender:id,name,avatar');
-
-        if ($request->filled('before')) {
-            $msgs = $query->where('id', '<', (int) $request->before)->orderBy('id', 'desc')->limit(50)->get()->reverse()->values();
-        } else {
-            $msgs = $query->orderBy('id', 'desc')->limit(50)->get()->reverse()->values();
-        }
-
-        $firstId = $msgs->first()?->id;
-        $hasMore = $firstId && $conv->messages()->withTrashed()->where('id', '<', $firstId)->exists();
-
-        return response()->json([
-            'success' => true,
-            'data'    => $msgs->map(fn($m) => MessageController::formatMessage($m)),
-            'meta'    => ['next_cursor' => $firstId, 'has_more' => $hasMore],
-        ]);
     }
 
     public function invites()

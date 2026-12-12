@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Conversation;
 use App\Models\Invite;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
@@ -210,47 +209,5 @@ class AdminTest extends TestCase
 
         $response->assertStatus(200)->assertJson(['success' => true]);
         $this->assertCount(5, $response->json('data'));
-    }
-
-    // â”€â”€ Admin Conversations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-    public function test_admin_conversations_returns_paginated_structure(): void
-    {
-        $admin = $this->admin();
-
-        $this->actingAs($admin)->getJson('/api/admin/conversations')
-            ->assertStatus(200)
-            ->assertJsonStructure([
-                'success',
-                'data',
-                'meta' => ['total', 'page', 'per_page', 'last_page'],
-            ]);
-    }
-
-    public function test_admin_conversations_second_page(): void
-    {
-        $admin = $this->admin();
-
-        $userA = User::factory()->active()->create();
-        $userB = User::factory()->active()->create();
-        [$u1, $u2] = $userA->id < $userB->id ? [$userA->id, $userB->id] : [$userB->id, $userA->id];
-        Conversation::create(['user1_id' => $u1, 'user2_id' => $u2, 'origin' => 'admin']);
-
-        $this->actingAs($admin)->getJson('/api/admin/conversations?page=1')
-            ->assertStatus(200)
-            ->assertJson(['meta' => ['page' => 1]]);
-    }
-
-    public function test_admin_messages_returns_message_thread(): void
-    {
-        $admin = $this->admin();
-        $userA = User::factory()->active()->create();
-        $userB = User::factory()->active()->create();
-        [$u1, $u2] = $userA->id < $userB->id ? [$userA->id, $userB->id] : [$userB->id, $userA->id];
-        $conv = Conversation::create(['user1_id' => $u1, 'user2_id' => $u2, 'origin' => 'admin']);
-
-        $this->actingAs($admin)->getJson("/api/admin/conversations/{$conv->id}/messages")
-            ->assertStatus(200)
-            ->assertJsonStructure(['success', 'data', 'meta']);
     }
 }

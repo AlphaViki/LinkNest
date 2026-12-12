@@ -23,7 +23,7 @@
 
 ## Goal of This Phase
 
-Deliver the core chat loop: a user can open a conversation, type a message, send it, and the recipient sees it in real time. The connection system (who can chat with whom) is fully enforced. The admin chat moderation tab is completed.
+Deliver the core chat loop: a user can open a conversation, type a message, send it, and the recipient sees it in real time. The connection system (who can chat with whom) is fully enforced.
 
 ---
 
@@ -214,20 +214,7 @@ Broadcast::channel('conversation.{conversationId}', function (User $user, int $c
 
 > **Channel naming convention:** Always define channels in `channels.php` using the logical name without `private-` prefix (e.g. `conversation.{id}`). Always subscribe in Vue using `Echo.private('conversation.' + id)` — Echo prepends `private-` automatically. The broadcast event classes must reference the channel as `'conversation.' . $this->conversationId`. Never write `private-conversation.{id}` anywhere — that is the internal wire format, not the application name.
 
-### 6. Backend — Admin Chat Moderation
-
-Add to `AdminController`:
-
-`GET /api/admin/conversations`
-- Returns all conversations (all users) with latest message preview and both user profiles
-- Paginated (offset-based, 25 per page)
-
-`GET /api/admin/conversations/{id}/messages`
-- Returns full message thread — cursor-based pagination
-- Includes soft-deleted messages (shown as tombstones)
-- Admin does not mark messages as read
-
-### 7. Frontend — Chat View (full implementation)
+### 6. Frontend — Chat View (full implementation)
 
 **`ChatView.vue`** — two-panel layout
 
@@ -286,14 +273,14 @@ Message bubble rendering:
 - Disabled with "This user is no longer available" if the other user is deactivated
 - Character counter shown when approaching 5000 char limit
 
-### 8. Frontend — Reconnect & Catch-up
+### 7. Frontend — Reconnect & Catch-up
 
 In `chat.js` Pinia store:
 - Track `lastReceivedMessageId` per conversation (persisted to `sessionStorage`)
 - On Echo reconnect event: for each active conversation, call `GET /api/conversations/{id}/messages?after={lastReceivedMessageId}` and append any missed messages
 - Show offline banner on disconnect, hide on reconnect
 
-### 9. Frontend — Pinia Stores (Phase 3)
+### 8. Frontend — Pinia Stores (Phase 3)
 
 **`chat.js`**
 - State: `conversations[]`, `activeConversationId`, `messages{}` (keyed by conversationId), `lastReceivedIds{}` (for reconnect)
@@ -308,18 +295,6 @@ In `chat.js` Pinia store:
 **`users.js`**
 - State: `availableUsers[]`
 - Actions: `loadAvailable()`
-
-### 10. Frontend — Admin Chat Tab (Phase 3)
-
-**`ChatTab.vue`** (in AdminView)
-- Left panel: list of all conversations — fetches `GET /api/admin/conversations`
-  - Shows: user1 name ↔ user2 name, last message preview, timestamp
-  - Search by user name
-- Right panel: full message thread — fetches `GET /api/admin/conversations/{id}/messages`
-  - Read-only — no message input
-  - Soft-deleted messages shown as "This message was deleted"
-  - Paginated scroll (load more upward)
-- Admin does not subscribe to conversation WebSocket channels
 
 ---
 
@@ -356,11 +331,6 @@ In `chat.js` Pinia store:
 4. Gamma accepts → conversation appears in both sidebars
 5. Normal messaging from this point
 
-**Admin:**
-1. Admin opens Chat tab → sees all active conversations
-2. Clicks any conversation → reads the full message history
-3. Cannot send messages — read-only moderation view
-
 ---
 
 ## Acceptance Criteria
@@ -377,7 +347,6 @@ In `chat.js` Pinia store:
 - [ ] Recipient can accept → conversation created → both see each other in sidebar
 - [ ] Recipient can reject → silent, sender not notified
 - [ ] Simultaneous mutual requests → auto-accept → conversation created
-- [ ] Admin sees all conversations and full message threads in read-only mode
 - [ ] Available users list correctly excludes already-connected and pending-request users
 - [ ] Deactivated user's conversation shows disabled input with unavailable message
 - [ ] `ExpireChatRequests` command expires 30-day-old pending requests

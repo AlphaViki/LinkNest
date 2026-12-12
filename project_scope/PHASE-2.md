@@ -192,8 +192,6 @@ Tab bar: Approval | Users | Invites | Chat *(Chat tab is a stub until Phase 3)*
 - Expired invites shown with muted style
 - No actions — admin view only
 
-**Chat Tab** — stub: "Chat moderation available in Phase 3"
-
 ### 8. Frontend — Invite Modal (for chat users)
 
 **`InviteModal.vue`**
@@ -232,7 +230,6 @@ Only admin users can subscribe to this channel.
 | User profile management | Phase 4 |
 | Block / disconnect | Phase 4 |
 | Push notifications for approval | Phase 5 |
-| Admin chat moderation tab | Phase 3 |
 
 ---
 

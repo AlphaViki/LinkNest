@@ -28,7 +28,12 @@ const router = createRouter({
     { path: '/admin/approval', name: 'admin-approval', component: AdminView },
     { path: '/admin/users', name: 'admin-users', component: AdminView },
     { path: '/admin/invites', name: 'admin-invites', component: AdminView },
-    { path: '/admin/chat', name: 'admin-chat', component: AdminView },
+
+    // Unknown paths (including retired routes and stale bookmarks) fall back to
+    // '/', which the navigation guard then resolves to the right landing page
+    // for the current user — admins to /admin, chat users to /chat, signed-out
+    // visitors to /login — instead of rendering a blank screen.
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 

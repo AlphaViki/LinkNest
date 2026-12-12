@@ -20,7 +20,6 @@
         </router-link>
         <router-link :to="{ name: 'admin-users' }"    class="tab-link" :class="{ active: activeTab === 'users' }">Users</router-link>
         <router-link :to="{ name: 'admin-invites' }"  class="tab-link" :class="{ active: activeTab === 'invites' }">Invites</router-link>
-        <router-link :to="{ name: 'admin-chat' }"     class="tab-link" :class="{ active: activeTab === 'chat' }">Chat</router-link>
       </div>
     </nav>
 
@@ -29,7 +28,6 @@
         <ApprovalTab v-if="activeTab === 'approval'" />
         <UsersTab    v-else-if="activeTab === 'users'" />
         <InvitesTab  v-else-if="activeTab === 'invites'" />
-        <ChatTab v-else-if="activeTab === 'chat'" />
       </div>
     </main>
   </div>
@@ -43,7 +41,6 @@ import { useAdminStore } from '../stores/admin'
 import ApprovalTab  from '../components/ApprovalTab.vue'
 import UsersTab     from '../components/UsersTab.vue'
 import InvitesTab   from '../components/InvitesTab.vue'
-import ChatTab      from '../components/ChatTab.vue'
 import { APP_NAME } from '../utils/appName'
 
 const route      = useRoute()
@@ -55,7 +52,6 @@ const loggingOut = ref(false)
 const activeTab = computed(() => {
   if (route.path === '/admin/users')   return 'users'
   if (route.path === '/admin/invites') return 'invites'
-  if (route.path === '/admin/chat')    return 'chat'
   return 'approval'
 })
 
@@ -156,9 +152,6 @@ async function handleLogout() {
 }
 
 .admin-content { flex: 1; padding: 1.5rem; overflow: hidden; }
-.admin-content:has(.chat-mod) { padding: 0; }
 
 .admin-content-inner { width: 100%; max-width: 1200px; margin: 0 auto; }
-/* Chat moderation fills the full area rather than the capped column. */
-.admin-content:has(.chat-mod) .admin-content-inner { max-width: none; }
 </style>

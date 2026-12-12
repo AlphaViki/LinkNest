@@ -106,8 +106,6 @@ Route::middleware(['auth:sanctum', 'active', 'role:admin', 'update_last_seen'])
         Route::post('/users/{id}/deactivate', [AdminController::class, 'deactivate']);
         Route::post('/users/{id}/activate', [AdminController::class, 'activate']);
         Route::get('/invites', [AdminController::class, 'invites']);
-        Route::get('/conversations', [AdminController::class, 'adminConversations']);
-        Route::get('/conversations/{id}/messages', [AdminController::class, 'adminMessages']);
     });
 
 // ── Broadcasting auth (Sanctum-protected, under /api so CORS covers it) ──────
