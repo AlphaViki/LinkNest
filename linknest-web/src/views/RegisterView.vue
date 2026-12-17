@@ -1,49 +1,39 @@
 <template>
-  <div class="card">
-    <h2 style="margin-bottom:1.5rem;text-align:center;">Create your account</h2>
+  <AuthLayout v-if="tokenStatus === 'loading'" title="Checking your invite">
+    <div class="stack" role="status"><span class="spinner" aria-hidden="true" /><span class="sr-only">Loading</span></div>
+  </AuthLayout>
 
-    <div v-if="tokenStatus === 'loading'" style="text-align:center;color:#6b7280;">
-      Validating invite link…
-    </div>
+  <AuthLayout v-else-if="tokenStatus === 'invalid'" title="This invite doesn't work" subtitle="The link is invalid or has expired. Ask the person who invited you to send a new one.">
+    <div class="stack"><RouterLink to="/login" class="btn btn-secondary btn-block">Go to log in</RouterLink></div>
+  </AuthLayout>
 
-    <div v-else-if="tokenStatus === 'invalid'" style="text-align:center;">
-      <p style="color:#dc2626;margin-bottom:0.75rem;font-weight:500;">Invite link invalid or expired</p>
-      <p style="color:#6b7280;font-size:0.875rem;">Please ask your contact to send a new invite.</p>
-    </div>
-
-    <template v-else>
-      <p style="font-size:0.875rem;color:#6b7280;margin-bottom:1.25rem;text-align:center;">
-        Invited by <strong>{{ inviterName }}</strong>
-      </p>
-
-      <form @submit.prevent="handleRegister">
-        <div>
-          <label for="reg-email" style="display:block;margin-bottom:0.375rem;font-size:0.875rem;">Email</label>
-          <input id="reg-email" type="email" :value="inviteEmail" readonly class="input" style="background:#f9fafb;cursor:not-allowed;" />
-        </div>
-        <div>
-          <label for="reg-name" style="display:block;margin-bottom:0.375rem;font-size:0.875rem;">Full name</label>
-          <input id="reg-name" v-model="name" type="text" required minlength="2" maxlength="100" class="input" autocomplete="name" />
-          <span v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name[0] }}</span>
-        </div>
-        <div>
-          <label for="reg-password" style="display:block;margin-bottom:0.375rem;font-size:0.875rem;">Password</label>
-          <input id="reg-password" v-model="password" type="password" required minlength="8" class="input" autocomplete="new-password" />
-          <span v-if="fieldErrors.password" class="field-error">{{ fieldErrors.password[0] }}</span>
-        </div>
-        <div>
-          <label for="reg-confirm" style="display:block;margin-bottom:0.375rem;font-size:0.875rem;">Confirm password</label>
-          <input id="reg-confirm" v-model="passwordConfirm" type="password" required minlength="8" class="input" autocomplete="new-password" />
-        </div>
-
-        <div v-if="error" style="color:#dc2626;font-size:0.875rem;margin-bottom:0.75rem;">{{ error }}</div>
-
-        <button type="submit" class="btn" style="width:100%;" :disabled="authStore.isLoading">
-          {{ authStore.isLoading ? 'Creating account…' : 'Create account' }}
-        </button>
-      </form>
-    </template>
-  </div>
+  <AuthLayout v-else title="Create your account" :subtitle="`Invited by ${inviterName}`">
+    <form @submit.prevent="handleRegister">
+      <div class="field">
+        <label for="reg-email" class="field-label">Email</label>
+        <input id="reg-email" type="email" :value="inviteEmail" readonly class="input" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="reg-name" class="field-label">Full name</label>
+        <input id="reg-name" v-model="name" type="text" required minlength="2" maxlength="100" class="input" autocomplete="name" />
+        <span v-if="fieldErrors.name" class="field-error" role="alert">{{ fieldErrors.name[0] }}</span>
+      </div>
+      <div class="field">
+        <label for="reg-password" class="field-label">Password (at least 8 characters)</label>
+        <PasswordInput id="reg-password" v-model="password" required minlength="8" autocomplete="new-password" />
+        <span v-if="fieldErrors.password" class="field-error" role="alert">{{ fieldErrors.password[0] }}</span>
+      </div>
+      <div class="field">
+        <label for="reg-confirm" class="field-label">Confirm password</label>
+        <PasswordInput id="reg-confirm" v-model="passwordConfirm" required minlength="8" autocomplete="new-password" />
+        <span v-if="fieldErrors.confirm" class="field-error" role="alert">{{ fieldErrors.confirm[0] }}</span>
+      </div>
+      <div v-if="error" class="notice notice-error" role="alert">{{ error }}</div>
+      <button type="submit" class="btn btn-block" :disabled="authStore.isLoading">
+        {{ authStore.isLoading ? 'Creating account…' : 'Create account' }}
+      </button>
+    </form>
+  </AuthLayout>
 </template>
 
 <script setup>
@@ -51,6 +41,8 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import api from '../utils/api'
+import AuthLayout from '../components/ui/AuthLayout.vue'
+import PasswordInput from '../components/ui/PasswordInput.vue'
 
 const route      = useRoute()
 const router     = useRouter()
@@ -89,6 +81,10 @@ onMounted(async () => {
 async function handleRegister() {
   error.value       = ''
   fieldErrors.value = {}
+  if (password.value !== passwordConfirm.value) {
+    fieldErrors.value = { confirm: ['Passwords do not match.'] }
+    return
+  }
 
   try {
     const result = await authStore.register(
@@ -107,11 +103,7 @@ async function handleRegister() {
   } catch (e) {
     const data = e.response?.data
     if (data?.errors)  fieldErrors.value = data.errors
-    else               error.value = data?.message || 'An error occurred.'
+    else               error.value = data?.message || 'Could not create your account. Please try again.'
   }
 }
 </script>
-
-<style scoped>
-.field-error { display: block; color: #dc2626; font-size: 0.75rem; margin-top: -0.625rem; margin-bottom: 0.5rem; }
-</style>

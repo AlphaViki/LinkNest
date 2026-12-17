@@ -1,74 +1,52 @@
 <template>
-  <nav class="bottom-nav">
-    <button class="nav-tab" :class="{ active: active === 'chats' }" @click="$emit('navigate', 'chats')">
+  <nav class="bottom-nav" aria-label="Main">
+    <button
+      v-for="tab in tabs" :key="tab.id" type="button" class="nav-tab"
+      :aria-current="active === tab.id ? 'page' : undefined"
+      @click="$emit('navigate', tab.id)"
+    >
       <span class="nav-icon">
-        💬
-        <span v-if="notifStore.totalUnread > 0" class="nav-badge">{{ cap(notifStore.totalUnread) }}</span>
+        <AppIcon :name="tab.icon" :size="22" />
+        <span v-if="tab.count > 0" class="count-badge nav-badge">{{ tab.count > 99 ? '99+' : tab.count }}</span>
       </span>
-      <span class="nav-label">Chats</span>
-    </button>
-
-    <button class="nav-tab" :class="{ active: active === 'requests' }" @click="$emit('navigate', 'requests')">
-      <span class="nav-icon">
-        👥
-        <span v-if="requestsStore.pendingIncomingCount > 0" class="nav-badge">{{ cap(requestsStore.pendingIncomingCount) }}</span>
-      </span>
-      <span class="nav-label">Requests</span>
-    </button>
-
-    <button class="nav-tab" :class="{ active: active === 'invite' }" @click="$emit('navigate', 'invite')">
-      <span class="nav-icon">✉️</span>
-      <span class="nav-label">Invite</span>
+      {{ tab.label }}
     </button>
   </nav>
 </template>
 
 <script setup>
-import { useNotificationsStore } from '../stores/notifications'
-import { useRequestsStore }      from '../stores/requests'
+import { computed } from 'vue'
+import { useChatStore }     from '../stores/chat'
+import { useRequestsStore } from '../stores/requests'
+import AppIcon from './ui/AppIcon.vue'
 
 defineProps({ active: { type: String, default: 'chats' } })
 defineEmits(['navigate'])
 
-const notifStore    = useNotificationsStore()
+const chatStore     = useChatStore()
 const requestsStore = useRequestsStore()
 
-const cap = n => (n > 99 ? '99+' : n)
+const tabs = computed(() => [
+  { id: 'chats',    label: 'Chats',    icon: 'chat',  count: chatStore.unreadTotal },
+  { id: 'requests', label: 'Requests', icon: 'users', count: requestsStore.pendingIncomingCount },
+  { id: 'invite',   label: 'Invite',   icon: 'mail',  count: 0 },
+  { id: 'profile',  label: 'Profile',  icon: 'user',  count: 0 },
+])
 </script>
 
 <style scoped>
 .bottom-nav {
-  display: none;
+  display: flex; flex-shrink: 0; padding-bottom: var(--safe-bottom);
+  background: var(--surface); border-top: 1px solid var(--border);
 }
-
-@media (max-width: 767px) {
-  .bottom-nav {
-    display: flex;
-    position: fixed; bottom: 0; left: 0; right: 0; z-index: 400;
-    background: white; border-top: 1px solid #e5e7eb;
-    height: 3.5rem;
-    padding-bottom: env(safe-area-inset-bottom, 0);
-  }
-}
-
 .nav-tab {
-  flex: 1; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 0.125rem;
-  background: none; border: none; cursor: pointer;
-  color: #9ca3af; padding: 0.375rem 0;
-  transition: color 0.15s;
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
+  min-height: 3.5rem; color: var(--text-muted); font-size: var(--text-xs); font-weight: 500;
 }
-.nav-tab.active { color: #0C447C; }
+.nav-tab[aria-current] { color: var(--brand); font-weight: 700; }
+.nav-tab:focus-visible { outline-offset: -3px; }
+.nav-icon { position: relative; display: flex; }
+.nav-badge { position: absolute; top: -0.5rem; left: 0.875rem; box-shadow: 0 0 0 2px var(--surface); }
 
-.nav-icon { position: relative; font-size: 1.25rem; line-height: 1; }
-.nav-label { font-size: 0.6875rem; font-weight: 500; }
-
-.nav-badge {
-  position: absolute; top: -0.375rem; right: -0.625rem;
-  background: #ef4444; color: white;
-  font-size: 0.5625rem; font-weight: 700;
-  min-width: 1rem; height: 1rem; padding: 0 0.25rem;
-  border-radius: 9999px;
-  display: flex; align-items: center; justify-content: center;
-}
+@media (min-width: 768px) { .bottom-nav { display: none; } }
 </style>

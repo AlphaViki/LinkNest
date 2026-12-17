@@ -56,7 +56,6 @@ function redirectForUser(user, to, next) {
 
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
-  authStore.isNavigating = true
 
   // OTP verify: only reachable if an otpSessionId is held in the store
   if (to.name === 'login-verify') {
@@ -72,6 +71,7 @@ router.beforeEach(async (to, from, next) => {
   try {
     const user = await authStore.fetchMe()
     if (!user) {
+      if (authStore.unreachable) return next(false) // App shows a retry screen
       authStore.clearAuth()
       return next({ name: 'login' })
     }
@@ -80,10 +80,6 @@ router.beforeEach(async (to, from, next) => {
     authStore.clearAuth()
     return next({ name: 'login' })
   }
-})
-
-router.afterEach(() => {
-  useAuthStore().isNavigating = false
 })
 
 export default router

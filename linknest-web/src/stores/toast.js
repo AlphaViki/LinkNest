@@ -5,7 +5,7 @@ export const useToastStore = defineStore('toast', () => {
   const toasts = ref([])
   let nextId = 0
 
-  function show(message, type = 'info', duration = 3000) {
+  function show(message, type = 'info', duration = 4000) {
     const id = ++nextId
     toasts.value.push({ id, message, type })
     setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id) }, duration)

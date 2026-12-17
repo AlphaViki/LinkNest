@@ -1,30 +1,23 @@
 <template>
-  <div class="admin-layout">
+  <div class="admin">
     <header class="admin-header">
-      <div class="admin-bar-inner">
-        <span class="admin-brand">{{ APP_NAME }} Admin</span>
-        <div class="admin-header-actions">
-          <button class="chats-btn" @click="router.push({ name: 'chat' })">My Chats</button>
-          <button class="logout-btn" @click="handleLogout" :disabled="loggingOut">
-            {{ loggingOut ? 'Logging out…' : 'Log out' }}
-          </button>
-        </div>
+      <div class="bar">
+        <h1>Admin</h1>
+        <RouterLink :to="{ name: 'chat' }" class="btn btn-ghost"><AppIcon name="chat" :size="18" /> Chats</RouterLink>
+        <button type="button" class="btn btn-ghost" :disabled="loggingOut" @click="handleLogout">
+          <AppIcon name="logout" :size="18" /> {{ loggingOut ? 'Logging out…' : 'Log out' }}
+        </button>
       </div>
+      <nav class="bar tabs" aria-label="Admin sections">
+        <RouterLink v-for="tab in TABS" :key="tab.id" :to="{ name: `admin-${tab.id}` }" class="tab" :class="{ active: activeTab === tab.id }" :aria-current="activeTab === tab.id ? 'page' : undefined">
+          {{ tab.label }}
+          <span v-if="tab.id === 'approval' && adminStore.pendingUsers.length > 0" class="count-badge">{{ adminStore.pendingUsers.length }}</span>
+        </RouterLink>
+      </nav>
     </header>
 
-    <nav class="admin-tabs">
-      <div class="admin-bar-inner admin-tabs-inner">
-        <router-link :to="{ name: 'admin-approval' }" class="tab-link" :class="{ active: activeTab === 'approval' }">
-          Approval
-          <span v-if="adminStore.pendingUsers.length > 0" class="badge">{{ adminStore.pendingUsers.length }}</span>
-        </router-link>
-        <router-link :to="{ name: 'admin-users' }"    class="tab-link" :class="{ active: activeTab === 'users' }">Users</router-link>
-        <router-link :to="{ name: 'admin-invites' }"  class="tab-link" :class="{ active: activeTab === 'invites' }">Invites</router-link>
-      </div>
-    </nav>
-
-    <main class="admin-content">
-      <div class="admin-content-inner">
+    <main class="page-scroll">
+      <div class="bar content">
         <ApprovalTab v-if="activeTab === 'approval'" />
         <UsersTab    v-else-if="activeTab === 'users'" />
         <InvitesTab  v-else-if="activeTab === 'invites'" />
@@ -41,13 +34,19 @@ import { useAdminStore } from '../stores/admin'
 import ApprovalTab  from '../components/ApprovalTab.vue'
 import UsersTab     from '../components/UsersTab.vue'
 import InvitesTab   from '../components/InvitesTab.vue'
-import { APP_NAME } from '../utils/appName'
+import AppIcon      from '../components/ui/AppIcon.vue'
 
 const route      = useRoute()
 const router     = useRouter()
 const authStore  = useAuthStore()
 const adminStore = useAdminStore()
 const loggingOut = ref(false)
+
+const TABS = [
+  { id: 'approval', label: 'Approvals' },
+  { id: 'users',    label: 'Users' },
+  { id: 'invites',  label: 'Invites' },
+]
 
 const activeTab = computed(() => {
   if (route.path === '/admin/users')   return 'users'
@@ -57,101 +56,22 @@ const activeTab = computed(() => {
 
 async function handleLogout() {
   loggingOut.value = true
-  await authStore.logout()
+  await authStore.logout().catch(() => {}) // signed out locally either way
   router.push({ name: 'login' })
 }
 </script>
 
 <style scoped>
-.admin-layout {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: #f3f4f6;
-}
-
-.admin-header {
-  background: #0C447C;
-  color: white;
-}
-
-/* Full-width bars, but their contents are capped and centered. */
-.admin-bar-inner {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 1.5rem;
-}
-.admin-header .admin-bar-inner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 0.875rem;
-  padding-bottom: 0.875rem;
-}
-.admin-tabs-inner { display: flex; }
-
-.admin-brand { font-weight: 700; font-size: 1.125rem; }
-
-.admin-header-actions { display: flex; align-items: center; gap: 0.5rem; }
-
-.logout-btn {
-  background: rgba(255,255,255,0.9);
-  border: none;
-  color: #0C447C;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-.logout-btn:hover    { background: white; }
-.logout-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-.chats-btn {
-  background: transparent;
-  border: 1px solid rgba(255,255,255,0.7);
-  color: white;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-.chats-btn:hover { background: rgba(255,255,255,0.15); }
-
-.admin-tabs {
-  background: white;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.tab-link {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.875rem 1rem;
-  font-size: 0.9375rem;
-  color: #4b5563;
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  transition: color 0.15s, border-color 0.15s;
-}
-.tab-link:hover  { color: #0C447C; }
-.tab-link.active { color: #0C447C; border-bottom-color: #0C447C; font-weight: 600; }
-
-.badge {
-  background: #ef4444;
-  color: white;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  padding: 0.125rem 0.4rem;
-  border-radius: 9999px;
-  min-width: 1.125rem;
-  text-align: center;
-}
-
-.admin-content { flex: 1; padding: 1.5rem; overflow: hidden; }
-
-.admin-content-inner { width: 100%; max-width: 1200px; margin: 0 auto; }
+.admin { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.admin-header { flex-shrink: 0; background: var(--surface); border-bottom: 1px solid var(--border); }
+/* Full-width bars with their contents capped and centred */
+.bar { display: flex; align-items: center; width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 clamp(0.75rem, 3vw, 1.5rem); }
+.bar h1 { flex: 1; padding-left: var(--sp-1); font-size: var(--text-xl); }
+.bar > .btn { padding: 0 var(--sp-3); }
+.admin-header .bar:first-child { min-height: var(--bar-height); }
+.tab { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 2.75rem; padding: 0 var(--sp-3); border-bottom: 3px solid transparent; color: var(--text-muted); font-weight: 600; text-decoration: none; }
+.tab:hover { color: var(--brand); }
+.tab:focus-visible { outline-offset: -2px; }
+.tab.active { color: var(--brand); border-color: var(--brand); }
+.content { display: block; padding-top: var(--sp-4); padding-bottom: calc(var(--sp-6) + var(--safe-bottom)); }
 </style>

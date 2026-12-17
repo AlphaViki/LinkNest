@@ -33,6 +33,7 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app'),
+            'serve' => true, // signed, expiring links, like S3
             'throw' => false,
         ],
 

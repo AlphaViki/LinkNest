@@ -22,7 +22,14 @@ export const useRequestsStore = defineStore('requests', () => {
 
   async function sendRequest(userId) {
     const res = await api.post('/api/chat-requests', { receiver_id: userId })
-    if (res.data.success) await loadOutgoing()
+    if (res.data.success) {
+      // They had already asked us: the server connects both sides straight away
+      if (res.data.data?.auto_accepted) {
+        incoming.value = incoming.value.filter(r => r.user?.id !== userId)
+        await useChatStore().fetchConversation(res.data.data.conversation_id)
+      }
+      await loadOutgoing().catch(() => {})
+    }
     return res.data
   }
 
@@ -30,7 +37,9 @@ export const useRequestsStore = defineStore('requests', () => {
     const res = await api.post(`/api/chat-requests/${id}/accept`)
     if (res.data.success) {
       incoming.value = incoming.value.filter(r => r.id !== id)
-      // The ConversationStarted WebSocket event will add the conversation to chat store
+      // Also arrives through ConversationStarted; adding it twice is a no-op, and
+      // this way the chat appears even while the socket is down.
+      await useChatStore().fetchConversation(res.data.data.conversation_id).catch(() => {})
     }
     return res.data
   }
@@ -41,10 +50,12 @@ export const useRequestsStore = defineStore('requests', () => {
     return res.data
   }
 
+  let subscribedUserId = null
   function subscribeToUserChannel() {
     const authStore = useAuthStore()
     const chatStore = useChatStore()
-    if (!globalThis.Echo || !authStore.user) return
+    if (!globalThis.Echo || !authStore.user || subscribedUserId === authStore.user.id) return
+    subscribedUserId = authStore.user.id
 
     globalThis.Echo.private(`presence.${authStore.user.id}`)
       .listen('.ChatRequestReceived', (e) => {
@@ -61,16 +72,26 @@ export const useRequestsStore = defineStore('requests', () => {
         // conversation will arrive via ConversationStarted
       })
       .listen('.ConversationStarted', (e) => {
-        chatStore.addConversation({
-          id:             e.conversation_id,
-          origin:         e.origin,
-          other_user:     e.with_user,
-          latest_message: null,
-          unread_count:   0,
-          created_at:     new Date().toISOString(),
+        // The event has no account status, and without one the chat would be
+        // treated as unavailable — so load the full conversation.
+        chatStore.fetchConversation(e.conversation_id).catch(() => {
+          chatStore.addConversation({
+            id:             e.conversation_id,
+            origin:         e.origin,
+            other_user:     { ...e.with_user, status: 2 },
+            latest_message: null,
+            unread_count:   0,
+            created_at:     new Date().toISOString(),
+          })
+          chatStore.subscribeToConversation(e.conversation_id)
         })
-        chatStore.subscribeToConversation(e.conversation_id)
       })
+  }
+
+  function reset() {
+    incoming.value = []
+    outgoing.value = []
+    subscribedUserId = null
   }
 
   return {
@@ -83,5 +104,6 @@ export const useRequestsStore = defineStore('requests', () => {
     accept,
     reject,
     subscribeToUserChannel,
+    reset,
   }
 })

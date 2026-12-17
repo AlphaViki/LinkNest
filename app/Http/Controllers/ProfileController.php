@@ -110,6 +110,22 @@ class ProfileController extends Controller
             ->where('blocked_id', $userId)
             ->delete();
 
+        // Blocking closes the conversation (see ConversationController::block),
+        // so unblocking from the profile screen has to reopen it too — otherwise
+        // the thread stays CONV_CLOSED and hidden from both sidebars for good.
+        // Only reopen when neither side is blocking any more.
+        $stillBlocked = Block::where('blocker_id', $userId)
+            ->where('blocked_id', $me->id)
+            ->exists();
+
+        if (!$stillBlocked) {
+            Conversation::where(function ($q) use ($me, $userId) {
+                $q->where('user1_id', $me->id)->where('user2_id', $userId);
+            })->orWhere(function ($q) use ($me, $userId) {
+                $q->where('user1_id', $userId)->where('user2_id', $me->id);
+            })->whereNotNull('disconnected_at')->update(['disconnected_at' => null]);
+        }
+
         return $this->success(null);
     }
 

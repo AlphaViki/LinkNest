@@ -1,158 +1,160 @@
 <template>
-  <div class="profile-page">
-    <div class="profile-card">
-      <h1 class="page-title">Profile</h1>
+  <div class="profile">
+    <header class="page-bar">
+      <button type="button" class="icon-btn" aria-label="Back" @click="goBack"><AppIcon name="back" :size="22" /></button>
+      <h1>Profile</h1>
+    </header>
 
-      <!-- ── Avatar ─────────────────────────────────────────────── -->
-      <section class="section">
-        <div class="avatar-wrap">
-          <div class="avatar-circle">
-            <img v-if="previewUrl || authStore.user?.avatar_url"
-                 :src="previewUrl || authStore.user?.avatar_url"
-                 alt="Avatar" class="avatar-img" />
-            <span v-else class="avatar-initials">{{ initials }}</span>
-          </div>
-          <div class="avatar-actions">
-            <label class="btn-link" style="cursor:pointer;">
-              Change photo
-              <input
-                type="file" accept="image/jpeg,image/png,image/webp"
-                class="hidden-input" @change="onAvatarPick"
-              />
-            </label>
-            <button
-              v-if="authStore.user?.avatar_url"
-              class="btn-link danger"
-              :disabled="avatarLoading"
-              @click="removeAvatar"
-            >Remove</button>
-          </div>
-          <p v-if="avatarError" class="field-error">{{ avatarError }}</p>
-        </div>
-      </section>
-
-      <!-- ── Display name ───────────────────────────────────────── -->
-      <section class="section">
-        <label class="field-label">Display name</label>
-        <div class="inline-edit">
-          <input
-            v-model="nameValue"
-            class="field-input"
-            maxlength="100"
-            @keydown.enter.prevent="saveName"
-            @blur="saveName"
-          />
-          <span v-if="nameSaved" class="saved-badge">Saved ✓</span>
-        </div>
-        <p v-if="nameError" class="field-error">{{ nameError }}</p>
-      </section>
-
-      <!-- ── Email (read-only) ──────────────────────────────────── -->
-      <section class="section">
-        <label class="field-label">Email</label>
-        <p class="field-readonly">{{ authStore.user?.email }}</p>
-      </section>
-
-      <!-- ── Change password ────────────────────────────────────── -->
-      <section class="section">
-        <div class="section-header" @click="showPwForm = !showPwForm">
-          <span class="field-label" style="cursor:pointer;">Change password</span>
-          <span class="chevron">{{ showPwForm ? '▲' : '▼' }}</span>
-        </div>
-        <form v-if="showPwForm" @submit.prevent="changePassword" class="pw-form">
-          <input
-            v-model="pw.current"
-            type="password"
-            class="field-input"
-            placeholder="Current password"
-            autocomplete="current-password"
-          />
-          <input
-            v-model="pw.next"
-            type="password"
-            class="field-input"
-            placeholder="New password (min 8 chars)"
-            autocomplete="new-password"
-          />
-          <input
-            v-model="pw.confirm"
-            type="password"
-            class="field-input"
-            placeholder="Confirm new password"
-            autocomplete="new-password"
-          />
-          <p v-if="pwError"   class="field-error">{{ pwError }}</p>
-          <p v-if="pwSuccess" class="field-success">{{ pwSuccess }}</p>
-          <button class="btn-primary" type="submit" :disabled="pwLoading">
-            {{ pwLoading ? 'Saving…' : 'Update password' }}
-          </button>
-        </form>
-      </section>
-
-      <!-- ── Account info ───────────────────────────────────────── -->
-      <section class="section">
-        <label class="field-label">Account</label>
-        <div class="meta-row">
-          <span class="meta-key">Role</span>
-          <span class="meta-val">{{ authStore.user?.role }}</span>
-        </div>
-        <div class="meta-row">
-          <span class="meta-key">Status</span>
-          <span class="meta-val">{{ authStore.user?.status === 2 ? 'Active' : 'Inactive' }}</span>
-        </div>
-        <div class="meta-row">
-          <span class="meta-key">Member since</span>
-          <span class="meta-val">{{ memberSince }}</span>
-        </div>
-      </section>
-
-      <!-- ── Notifications ─────────────────────────────────────── -->
-      <section v-if="push.shouldShowPrompt()" class="section push-banner">
-        <div class="push-text">
-          <strong>Enable notifications</strong>
-          <span>Get alerted when you receive a message.</span>
-        </div>
-        <div class="push-actions">
-          <button class="btn-primary" @click="push.enable()">Enable</button>
-          <button class="btn-link" @click="push.dismissFor7Days()">Not now</button>
-        </div>
-      </section>
-
-      <!-- ── Blocked users ──────────────────────────────────────── -->
-      <section class="section">
-        <label class="field-label">Blocked users</label>
-        <p v-if="blockedLoading" class="muted">Loading…</p>
-        <p v-else-if="blockedUsers.length === 0" class="muted">No blocked users.</p>
-        <ul v-else class="blocked-list">
-          <li v-for="u in blockedUsers" :key="u.id" class="blocked-item">
-            <div class="blocked-avatar">
-              <img v-if="u.avatar_url" :src="u.avatar_url" alt="" class="avatar-img" />
-              <span v-else>{{ u.name.slice(0,2).toUpperCase() }}</span>
+    <main class="page-scroll">
+      <div class="content">
+        <!-- ── Photo and name ─────────────────────────────────────── -->
+        <section class="card identity">
+          <div class="avatar-wrap" :aria-busy="avatarLoading">
+            <UserAvatar :name="authStore.user?.name" :src="previewUrl || authStore.user?.avatar_url" size="xl" zoomable />
+            <div class="avatar-actions">
+              <label class="btn btn-secondary file-label">
+                {{ avatarLoading ? 'Saving…' : 'Change photo' }}
+                <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="avatarLoading" @change="onAvatarPick" />
+              </label>
+              <button v-if="hasPhoto" type="button" class="btn btn-danger-quiet" :disabled="avatarLoading" @click="removeAvatar">Remove</button>
             </div>
-            <div class="blocked-info">
-              <span class="blocked-name">{{ u.name }}</span>
-              <span class="blocked-since">Blocked {{ formatDate(u.blocked_since) }}</span>
+            <p v-if="avatarError" class="field-error" role="alert">{{ avatarError }}</p>
+          </div>
+
+          <div class="field">
+            <label for="display-name" class="field-label">Display name</label>
+            <input id="display-name" v-model="nameValue" class="input" maxlength="100" autocomplete="name" @keydown.enter.prevent="$event.target.blur()" @blur="saveName" />
+            <p v-if="nameError" class="field-error" role="alert">{{ nameError }}</p>
+            <p v-else class="hint" role="status">{{ nameSaved ? 'Saved' : 'Saves when you leave the field.' }}</p>
+          </div>
+        </section>
+
+        <!-- ── Notifications ─────────────────────────────────────── -->
+        <section v-if="showPushPrompt" class="card push">
+          <div>
+            <h2>Turn on notifications</h2>
+            <p class="hint">Know when someone messages you.</p>
+          </div>
+          <div class="push-actions">
+            <button type="button" class="btn" @click="enablePush">Turn on</button>
+            <button type="button" class="btn btn-ghost" @click="dismissPush">Not now</button>
+          </div>
+        </section>
+
+        <!-- ── Account info ───────────────────────────────────────── -->
+        <section class="card">
+          <h2>Account</h2>
+          <dl>
+            <div><dt>Email</dt><dd>{{ authStore.user?.email }}</dd></div>
+            <div><dt>Role</dt><dd>{{ roleLabel }}</dd></div>
+            <div><dt>Status</dt><dd>{{ authStore.user?.status === 2 ? 'Active' : 'Inactive' }}</dd></div>
+            <div><dt>Member since</dt><dd>{{ formatDate(authStore.user?.created_at) }}</dd></div>
+          </dl>
+        </section>
+
+        <!-- ── Change password ────────────────────────────────────── -->
+        <section class="card">
+          <h2>
+            <button type="button" class="disclosure" :aria-expanded="showPwForm" @click="showPwForm = !showPwForm">
+              Change password <AppIcon name="chevron" />
+            </button>
+          </h2>
+          <form v-if="showPwForm" class="pw-form" @submit.prevent="changePassword">
+            <div class="field">
+              <label for="pw-current" class="field-label">Current password</label>
+              <PasswordInput id="pw-current" v-model="pw.current" required autocomplete="current-password" />
             </div>
-            <button class="btn-link" @click="unblockUser(u.id)">Unblock</button>
-          </li>
-        </ul>
-        <p v-if="blockedUsers.length" class="muted small">
-          Unblocking does not reconnect — you'll need to send a new chat request.
-        </p>
-      </section>
-    </div>
+            <div class="field">
+              <label for="pw-next" class="field-label">New password (at least 8 characters)</label>
+              <PasswordInput id="pw-next" v-model="pw.next" required autocomplete="new-password" />
+            </div>
+            <div class="field">
+              <label for="pw-confirm" class="field-label">Confirm new password</label>
+              <PasswordInput id="pw-confirm" v-model="pw.confirm" required autocomplete="new-password" />
+            </div>
+            <p v-if="pwError" class="field-error" role="alert">{{ pwError }}</p>
+            <button class="btn" type="submit" :disabled="pwLoading">{{ pwLoading ? 'Saving…' : 'Update password' }}</button>
+          </form>
+        </section>
+
+        <!-- ── Blocked users ──────────────────────────────────────── -->
+        <section class="card">
+          <h2>Blocked people</h2>
+          <p v-if="blockedLoading" class="hint">Loading…</p>
+          <p v-else-if="blockedError" class="field-error">Couldn't load this list.</p>
+          <p v-else-if="blockedUsers.length === 0" class="hint">You haven't blocked anyone.</p>
+          <template v-else>
+            <p class="hint">Unblocking someone reopens your chat, unless they have blocked you.</p>
+            <ul class="blocked">
+              <li v-for="u in blockedUsers" :key="u.id">
+                <UserAvatar :name="u.name" :src="u.avatar_url" />
+                <div class="who">
+                  <div class="name">{{ u.name }}</div>
+                  <div class="hint">Blocked {{ formatDate(u.blocked_since) }}</div>
+                </div>
+                <button type="button" class="btn btn-secondary" :aria-label="`Unblock ${u.name}`" @click="unblockUser(u)">Unblock</button>
+              </li>
+            </ul>
+          </template>
+        </section>
+
+        <button type="button" class="btn btn-danger-quiet btn-block" :disabled="loggingOut" @click="handleLogout">
+          <AppIcon name="logout" /> {{ loggingOut ? 'Logging out…' : 'Log out' }}
+        </button>
+      </div>
+    </main>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter }    from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { usePush }      from '../composables/usePush'
-import api              from '../utils/api'
+import { useToastStore } from '../stores/toast'
+import { confirmAction } from '../composables/useConfirm'
+import { formatDate }    from '../utils/format'
+import { shrinkPhoto }   from '../utils/shrinkPhoto'
+import api               from '../utils/api'
+import AppIcon       from '../components/ui/AppIcon.vue'
+import PasswordInput from '../components/ui/PasswordInput.vue'
+import UserAvatar    from '../components/ui/UserAvatar.vue'
+
+const router     = useRouter()
+const authStore  = useAuthStore()
+const toastStore = useToastStore()
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+
+function goBack() {
+  if (window.history.state?.back) router.back()
+  else router.replace({ name: 'chat' })
+}
+
+const loggingOut = ref(false)
+
+async function handleLogout() {
+  const ok = await confirmAction({ title: 'Log out?', message: 'Unsent messages on this device will be discarded.', confirmText: 'Log out' })
+  if (!ok) return
+  loggingOut.value = true
+  await authStore.logout().catch(() => {}) // signed out locally either way
+  router.push({ name: 'login' })
+}
+
+// ── Notifications ──────────────────────────────────────────────────────────
 
 const push = usePush()
+const showPushPrompt = ref(push.shouldShowPrompt())
 
-const authStore = useAuthStore()
+async function enablePush() {
+  await push.enable()
+  showPushPrompt.value = push.shouldShowPrompt()
+}
+
+function dismissPush() {
+  push.dismissFor7Days()
+  showPushPrompt.value = false
+}
 
 // ── Avatar ─────────────────────────────────────────────────────────────────
 
@@ -160,16 +162,22 @@ const previewUrl   = ref(null)
 const avatarLoading = ref(false)
 const avatarError   = ref('')
 
-function onAvatarPick(e) {
+async function onAvatarPick(e) {
   const file = e.target.files[0]
+  e.target.value = '' // so the same file can be picked again after an error
   if (!file) return
-  if (file.size > 2 * 1024 * 1024) {
-    avatarError.value = 'File must be under 2 MB.'
+  avatarError.value   = ''
+  avatarLoading.value = true
+  let photo
+  try {
+    photo = await shrinkPhoto(file)
+  } catch {
+    avatarError.value   = 'Choose a JPG, PNG or WebP photo.'
+    avatarLoading.value = false
     return
   }
-  avatarError.value = ''
-  previewUrl.value = URL.createObjectURL(file)
-  uploadAvatar(file)
+  previewUrl.value = URL.createObjectURL(photo)
+  uploadAvatar(photo)
 }
 
 async function uploadAvatar(file) {
@@ -184,10 +192,13 @@ async function uploadAvatar(file) {
     if (res.data.success) {
       authStore.user.avatar_url = res.data.data.avatar_url
       previewUrl.value = null
+      toastStore.success('Photo updated')
     } else {
       avatarError.value = res.data.message ?? 'Upload failed.'
+      previewUrl.value = null
     }
   } catch (err) {
+    previewUrl.value = null
     avatarError.value = err.response?.data?.message ?? 'Upload failed.'
   } finally {
     avatarLoading.value = false
@@ -219,7 +230,7 @@ let nameSavedTimer = null
 
 async function saveName() {
   const trimmed = nameValue.value.trim()
-  if (trimmed === authStore.user?.name) return
+  if (trimmed === authStore.user?.name) { nameError.value = ''; return }
   if (trimmed.length < 2 || trimmed.length > 100) {
     nameError.value = 'Name must be 2–100 characters.'
     return
@@ -245,12 +256,10 @@ async function saveName() {
 const showPwForm = ref(false)
 const pw         = ref({ current: '', next: '', confirm: '' })
 const pwError    = ref('')
-const pwSuccess  = ref('')
 const pwLoading  = ref(false)
 
 async function changePassword() {
   pwError.value   = ''
-  pwSuccess.value = ''
   if (pw.value.next !== pw.value.confirm) {
     pwError.value = 'Passwords do not match.'
     return
@@ -267,7 +276,7 @@ async function changePassword() {
       password_confirmation: pw.value.confirm,
     })
     if (res.data.success) {
-      pwSuccess.value = res.data.message ?? 'Password updated. Other devices have been logged out.'
+      toastStore.success(res.data.message ?? 'Password updated. Other devices have been logged out.')
       pw.value = { current: '', next: '', confirm: '' }
       showPwForm.value = false
     } else {
@@ -284,151 +293,67 @@ async function changePassword() {
 
 const blockedUsers   = ref([])
 const blockedLoading = ref(true)
+const blockedError   = ref(false)
 
 onMounted(async () => {
   try {
     const res = await api.get('/api/profile/blocked')
     if (res.data.success) blockedUsers.value = res.data.data
+  } catch {
+    blockedError.value = true
   } finally {
     blockedLoading.value = false
   }
 })
 
-async function unblockUser(userId) {
-  await api.delete(`/api/profile/blocked/${userId}`)
-  blockedUsers.value = blockedUsers.value.filter(u => u.id !== userId)
+async function unblockUser(user) {
+  try {
+    await api.delete(`/api/profile/blocked/${user.id}`)
+    blockedUsers.value = blockedUsers.value.filter(u => u.id !== user.id)
+    toastStore.success(`${user.name} is unblocked.`)
+  } catch (err) {
+    toastStore.error(err.response?.data?.message ?? 'Could not unblock. Please try again.')
+  }
 }
 
 // ── Computed helpers ───────────────────────────────────────────────────────
 
-const initials = computed(() => {
-  const name = authStore.user?.name ?? ''
-  return name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
-})
-
-const memberSince = computed(() => {
-  const d = authStore.user?.created_at
-  if (!d) return '—'
-  return new Date(d).toLocaleDateString([], { year: 'numeric', month: 'long', day: 'numeric' })
-})
-
-function formatDate(iso) {
-  if (!iso) return ''
-  return new Date(iso).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
-}
+// Accounts without a photo get a generated placeholder, which can't be removed
+const hasPhoto  = computed(() => !!authStore.user?.avatar_url && !authStore.user.avatar_url.includes('ui-avatars.com'))
+const roleLabel = computed(() => authStore.user?.role === 'admin' ? 'Admin' : 'Member')
 </script>
 
 <style scoped>
-.profile-page {
-  min-height: 100vh; background: #f9fafb;
-  display: flex; justify-content: center;
-  padding: 2rem 1rem;
-}
+.profile { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.page-bar h1 { font-size: var(--text-xl); }
+.content { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 36rem; margin: 0 auto; padding: var(--sp-4) var(--sp-4) calc(var(--sp-8) + var(--safe-bottom)); }
+.card { padding: var(--sp-5); }
+h2 { font-size: var(--text-md); }
+.hint { font-size: var(--text-sm); color: var(--text-muted); }
 
-.profile-card {
-  width: 100%; max-width: 480px;
-  display: flex; flex-direction: column; gap: 0;
-}
+.identity { display: flex; flex-direction: column; gap: var(--sp-5); }
+.avatar-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.avatar-actions { display: flex; gap: var(--sp-2); }
+.file-label { position: relative; cursor: pointer; }
+.file-label:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-.page-title {
-  font-size: 1.375rem; font-weight: 700;
-  color: #111827; margin-bottom: 1.5rem;
-}
+.push { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); background: var(--brand-soft); }
+.push-actions { display: flex; gap: var(--sp-2); }
 
-.section {
-  background: white; border-radius: 0.75rem;
-  padding: 1.25rem 1.5rem; margin-bottom: 1rem;
-  border: 1px solid #e5e7eb;
-}
+dl { margin-top: var(--sp-2); }
+dl div { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+dl div:last-child { border-bottom: 0; padding-bottom: 0; }
+dt { color: var(--text-muted); flex-shrink: 0; }
+dd { text-align: right; overflow-wrap: anywhere; font-weight: 500; }
 
-.field-label {
-  display: block; font-size: 0.75rem; font-weight: 600;
-  color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em;
-  margin-bottom: 0.5rem;
-}
+.disclosure { display: flex; align-items: center; justify-content: space-between; width: calc(100% + 2 * var(--sp-5)); margin: calc(-1 * var(--sp-5)); padding: var(--sp-5); border-radius: var(--radius-md); font-weight: inherit; }
+.disclosure svg { transition: transform 0.2s; color: var(--text-muted); }
+.disclosure[aria-expanded='true'] svg { transform: rotate(180deg); }
+.pw-form { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-5); }
+.pw-form .btn[type='submit'] { align-self: flex-start; }
 
-.field-input {
-  width: 100%; padding: 0.5rem 0.75rem;
-  border: 1px solid #d1d5db; border-radius: 0.5rem;
-  font-size: 0.9375rem; font-family: inherit;
-  box-sizing: border-box;
-}
-.field-input:focus { outline: none; border-color: #0C447C; }
-
-.field-readonly {
-  font-size: 0.9375rem; color: #374151; margin: 0;
-}
-
-.field-error   { font-size: 0.8125rem; color: #dc2626; margin: 0.375rem 0 0; }
-.field-success { font-size: 0.8125rem; color: #16a34a; margin: 0.375rem 0 0; }
-
-/* Avatar */
-.avatar-wrap { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; }
-.avatar-circle {
-  width: 5rem; height: 5rem; border-radius: 50%;
-  background: #dbeafe; color: #1d4ed8;
-  font-size: 1.5rem; font-weight: 700;
-  display: flex; align-items: center; justify-content: center;
-  overflow: hidden;
-}
-.avatar-img { width: 100%; height: 100%; object-fit: cover; }
-.avatar-actions { display: flex; gap: 1rem; }
-.hidden-input   { display: none; }
-
-/* Inline name edit */
-.inline-edit { display: flex; align-items: center; gap: 0.75rem; }
-.saved-badge { font-size: 0.8125rem; color: #16a34a; white-space: nowrap; }
-
-/* Password form */
-.section-header {
-  display: flex; justify-content: space-between; align-items: center;
-}
-.chevron { color: #9ca3af; font-size: 0.75rem; }
-.pw-form { display: flex; flex-direction: column; gap: 0.625rem; margin-top: 0.875rem; }
-
-/* Account meta */
-.meta-row { display: flex; justify-content: space-between; padding: 0.25rem 0; }
-.meta-key { font-size: 0.875rem; color: #6b7280; }
-.meta-val { font-size: 0.875rem; color: #111827; font-weight: 500; }
-
-/* Blocked list */
-.blocked-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.625rem; }
-.blocked-item { display: flex; align-items: center; gap: 0.75rem; }
-.blocked-avatar {
-  width: 2.25rem; height: 2.25rem; border-radius: 50%; flex-shrink: 0;
-  background: #f3f4f6; color: #4b5563;
-  font-size: 0.75rem; font-weight: 700;
-  display: flex; align-items: center; justify-content: center; overflow: hidden;
-}
-.blocked-info { flex: 1; display: flex; flex-direction: column; }
-.blocked-name  { font-size: 0.875rem; font-weight: 600; color: #111827; }
-.blocked-since { font-size: 0.75rem; color: #9ca3af; }
-
-/* Generic helpers */
-.btn-primary {
-  padding: 0.5rem 1rem; background: #0C447C; color: white;
-  border: none; border-radius: 0.5rem; cursor: pointer;
-  font-size: 0.875rem; font-weight: 500; align-self: flex-start;
-  transition: background 0.15s;
-}
-.btn-primary:hover:not(:disabled) { background: #0a3a6b; }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.btn-link {
-  background: none; border: none; cursor: pointer;
-  color: #0C447C; font-size: 0.875rem; padding: 0;
-  text-decoration: underline;
-}
-.btn-link:hover    { color: #0a3a6b; }
-.btn-link.danger   { color: #dc2626; }
-.btn-link:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.muted       { font-size: 0.875rem; color: #9ca3af; margin: 0; }
-.muted.small { font-size: 0.75rem; margin-top: 0.5rem; }
-
-.push-banner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-.push-text   { display: flex; flex-direction: column; gap: 0.125rem; }
-.push-text strong { font-size: 0.9375rem; color: #111827; }
-.push-text span   { font-size: 0.8125rem; color: #6b7280; }
-.push-actions     { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
+.blocked { list-style: none; margin-top: var(--sp-2); }
+.blocked li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; }
+.who { flex: 1; min-width: 0; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
 </style>

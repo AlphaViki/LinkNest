@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted, watch } from 'vue'
+import { nextTick, onUnmounted, watch } from 'vue'
 
 /**
  * Attaches an IntersectionObserver to a sentinel element at the top of a
@@ -20,15 +20,13 @@ export function useInfiniteScroll(sentinelRef, scrollRef, onReachTop, hasMore) {
     loading = true
 
     const container = scrollRef.value
-    const prevHeight = container ? container.scrollHeight : 0
+    const fromBottom = container ? container.scrollHeight - container.scrollTop : 0
 
     await onReachTop()
+    await nextTick() // the older messages must be in the DOM before measuring
 
     // Preserve scroll position after prepend
-    if (container) {
-      const newHeight = container.scrollHeight
-      container.scrollTop += newHeight - prevHeight
-    }
+    if (container) container.scrollTop = container.scrollHeight - fromBottom
     loading = false
   }
 
@@ -36,7 +34,7 @@ export function useInfiniteScroll(sentinelRef, scrollRef, onReachTop, hasMore) {
     if (observer || !sentinelRef.value) return
     observer = new IntersectionObserver(handleIntersect, {
       root: scrollRef.value ?? null,
-      threshold: 0.1,
+      rootMargin: '200px 0px 0px 0px',
     })
     observer.observe(sentinelRef.value)
   }
@@ -46,11 +44,10 @@ export function useInfiniteScroll(sentinelRef, scrollRef, onReachTop, hasMore) {
     observer = null
   }
 
-  onMounted(connect)
+  // The sentinel is only rendered once the first page reports more history, and
+  // goes away again at the start of the thread — so follow the element itself.
+  watch(sentinelRef, el => { disconnect(); if (el) connect() }, { flush: 'post', immediate: true })
   onUnmounted(disconnect)
-
-  // Stop observing once there is nothing more to load
-  watch(hasMore, val => { if (!val) disconnect() })
 
   return { connect, disconnect }
 }

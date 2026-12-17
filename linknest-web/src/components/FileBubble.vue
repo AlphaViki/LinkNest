@@ -1,95 +1,39 @@
 <template>
-  <div class="file-bubble">
-    <template v-if="msg.file_url || msg.file_name">
-      <div class="file-card">
-        <span class="file-icon">{{ fileIcon }}</span>
-        <div class="file-info">
-          <span class="file-name">{{ msg.file_name ?? 'File' }}</span>
-          <span class="file-size">{{ formatSize(msg.file_size) }}</span>
-        </div>
-        <button
-          v-if="msg.file_url"
-          class="dl-btn"
-          :disabled="downloading"
-          @click="download"
-          title="Download"
-        >{{ downloading ? '…' : '⬇' }}</button>
-        <span v-else class="expired-tag">Expired</span>
-      </div>
-      <div v-if="expiryWarning" class="expiry-warn">{{ expiryWarning }} — save now</div>
-    </template>
-    <div v-else class="tombstone">📎 File expired</div>
+  <div v-if="msg.file_url || msg.file_name" class="file">
+    <span class="icon" :class="{ mine }"><AppIcon name="file" :size="22" /></span>
+    <div class="info">
+      <div class="name">{{ msg.file_name ?? 'File' }}</div>
+      <div class="sub">{{ [extension, formatSize(msg.file_size), msg.file_url ? '' : 'Expired'].filter(Boolean).join(' · ') }}</div>
+      <div v-if="expiryWarning && msg.file_url" class="sub">{{ expiryWarning }}</div>
+    </div>
+    <button v-if="msg.file_url" type="button" class="icon-btn dl" :class="{ mine }" :disabled="downloading" :aria-label="`Download ${msg.file_name ?? 'file'}`" @click="download">
+      <span v-if="downloading" class="spinner" aria-hidden="true" /><AppIcon v-else name="download" />
+    </button>
   </div>
+  <em v-else>File expired</em>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import api from '../utils/api'
+import { computed } from 'vue'
+import { useMediaDownload } from '../composables/useMediaDownload'
+import { formatSize } from '../utils/format'
+import AppIcon from './ui/AppIcon.vue'
 
-const props = defineProps({ msg: { type: Object, required: true } })
-const downloading = ref(false)
-
-const fileIcon = computed(() => {
-  const mime = props.msg.file_mime ?? ''
-  if (mime === 'application/pdf') return '📄'
-  if (mime.includes('word') || mime.includes('msword')) return '📝'
-  if (mime.includes('excel') || mime.includes('spreadsheet')) return '📊'
-  if (mime.includes('powerpoint') || mime.includes('presentation')) return '📑'
-  if (mime === 'application/zip' || mime.includes('rar')) return '🗜'
-  if (mime.startsWith('text/')) return '📃'
-  return '📎'
+const props = defineProps({
+  msg:  { type: Object, required: true },
+  mine: { type: Boolean, default: false },
 })
-
-const expiryWarning = computed(() => {
-  if (!props.msg.media_expires_at) return null
-  const ms = new Date(props.msg.media_expires_at) - Date.now()
-  if (ms <= 0 || ms > 24 * 3600 * 1000) return null
-  const h = Math.floor(ms / 3600000)
-  const m = Math.floor((ms % 3600000) / 60000)
-  return `Expires in ${h}h ${m}m`
-})
-
-function formatSize(bytes) {
-  if (!bytes) return ''
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-async function download() {
-  downloading.value = true
-  try {
-    const res = await api.get(`/api/media/download/${props.msg.id}`)
-    if (res.data.success) window.open(res.data.data.download_url, '_blank')
-  } finally {
-    downloading.value = false
-  }
-}
+const { downloading, expiryWarning, download } = useMediaDownload(() => props.msg)
+const extension = computed(() => props.msg.file_name?.match(/\.(\w{1,5})$/)?.[1].toUpperCase() ?? '')
 </script>
 
 <style scoped>
-.file-bubble  { display: flex; flex-direction: column; gap: 0.25rem; }
-.file-card    {
-  display: flex; align-items: center; gap: 0.5rem;
-  background: rgba(255,255,255,0.12); border-radius: 0.5rem;
-  padding: 0.5rem 0.625rem; min-width: 180px; max-width: 240px;
-}
-.bubble-theirs .file-card { background: #f3f4f6; }
-.file-icon  { font-size: 1.75rem; flex-shrink: 0; }
-.file-info  { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.file-name  {
-  font-size: 0.8125rem; font-weight: 600;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.file-size  { font-size: 0.6875rem; opacity: 0.7; }
-.dl-btn {
-  background: rgba(255,255,255,0.2); border: none;
-  border-radius: 0.375rem; padding: 0.25rem 0.5rem;
-  font-size: 1rem; cursor: pointer; flex-shrink: 0;
-}
-.dl-btn:hover:not(:disabled) { background: rgba(255,255,255,0.35); }
-.dl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.expired-tag { font-size: 0.6875rem; color: #9ca3af; flex-shrink: 0; }
-.expiry-warn { font-size: 0.6875rem; color: #f59e0b; }
-.tombstone   { font-size: 0.875rem; color: #9ca3af; font-style: italic; }
+.file { display: flex; align-items: center; gap: var(--sp-3); width: 17rem; max-width: 100%; }
+.icon { display: grid; place-items: center; flex-shrink: 0; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-sm); background: var(--brand-soft); color: var(--brand); }
+.icon.mine { background: rgb(255 255 255 / 0.14); color: inherit; }
+.info { flex: 1; min-width: 0; }
+.name { font-weight: 600; font-size: var(--text-sm); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sub { font-size: var(--text-xs); }
+.dl.mine { color: inherit; }
+.dl.mine:hover:not(:disabled) { background: rgb(255 255 255 / 0.18); color: inherit; }
 </style>

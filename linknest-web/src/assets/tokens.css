@@ -1,0 +1,94 @@
+/* Design tokens — the single source for colour, type, spacing and layering.
+   Every text colour here is at least 4.5:1 on the surfaces it is used on. */
+:root {
+  /* Brand */
+  --brand: #0c447c;
+  --brand-hover: #0a3865;
+  --brand-soft: #e8f0f8;
+  --brand-soft-strong: #d3e2f1;
+  --on-brand: #ffffff;
+  --on-brand-muted: #c9dcee;
+
+  /* Surfaces */
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-muted: #f6f8fa;
+  --surface-hover: #eef2f6;
+  --border: #e0e5eb;
+  --border-strong: #84909d;
+
+  /* Text */
+  --text: #17212b;
+  --text-muted: #4c5966;
+  --text-subtle: #5b6875;
+
+  /* Status */
+  --danger: #b42318;
+  --danger-hover: #912018;
+  --danger-soft: #fdecea;
+  --success: #146c3c;
+  --success-soft: #e1f4e9;
+  --warning: #85480a;
+  --warning-soft: #fdf2da;
+  --online: #16a34a;
+
+  /* Type */
+  --font: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+
+  /* Spacing (4px grid) */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+
+  /* Shape */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px rgb(23 33 43 / 0.07);
+  --shadow-lg: 0 12px 32px rgb(23 33 43 / 0.18);
+
+  /* Controls: compact with a mouse, 44px with a finger (see below) */
+  --tap: 2.5rem;
+  --control-text: var(--text-base);
+  --bar-height: 4rem;
+
+  /* Layers */
+  --z-menu: 100;
+  --z-install: 200;
+  --z-modal: 300;
+  --z-toast: 400;
+  --z-splash: 500;
+
+  /* Device insets. --app-height is updated by useViewportHeight while an
+     on-screen keyboard is open; otherwise the dynamic viewport is used. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --app-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+  :root { --app-height: 100dvh; }
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  :root {
+    --tap: 2.75rem;
+    --control-text: 1rem; /* below 16px iOS zooms the page on focus */
+  }
+}
+
+/* The keyboard covers the home indicator, so its inset is not needed. */
+:root.keyboard-open { --safe-bottom: 0px; }

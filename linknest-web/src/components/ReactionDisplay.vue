@@ -1,39 +1,22 @@
 <template>
-  <div v-if="reactions.length" class="reaction-row">
+  <div class="reactions">
     <button
-      v-for="r in reactions"
-      :key="r.emoji"
-      class="reaction-chip"
-      :class="{ mine: r.reacted_by_me }"
-      :title="r.user_ids.length + ' reaction(s)'"
+      v-for="r in reactions" :key="r.emoji" type="button" class="chip" :aria-pressed="r.reacted_by_me"
+      :aria-label="`${r.emoji} ${r.count}. ${r.reacted_by_me ? 'Remove your reaction' : 'React too'}`"
       @click="$emit('toggle', r.emoji)"
-    >
-      <span>{{ r.emoji }}</span>
-      <span class="count">{{ r.count }}</span>
-    </button>
+    >{{ r.emoji }} <span v-if="r.count > 1">{{ r.count }}</span></button>
   </div>
 </template>
 
 <script setup>
-defineProps({
-  reactions: { type: Array, default: () => [] },
-})
+defineProps({ reactions: { type: Array, default: () => [] } })
 defineEmits(['toggle'])
 </script>
 
 <style scoped>
-.reaction-row {
-  display: flex; flex-wrap: wrap; gap: 0.25rem;
-  margin-top: 0.25rem;
-}
-.reaction-chip {
-  display: flex; align-items: center; gap: 0.2rem;
-  background: #f3f4f6; border: 1px solid #e5e7eb;
-  border-radius: 9999px; padding: 0.125rem 0.5rem;
-  font-size: 0.8125rem; cursor: pointer;
-  transition: background 0.1s, border-color 0.1s;
-}
-.reaction-chip:hover { background: #e5e7eb; }
-.reaction-chip.mine  { background: #dbeafe; border-color: #93c5fd; }
-.count { font-size: 0.75rem; color: #6b7280; }
+.reactions { position: relative; display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: -0.375rem; padding: 0 var(--sp-2); }
+.chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 2.25rem; min-height: 1.625rem; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--surface); font-size: var(--text-sm); }
+.chip[aria-pressed='true'] { background: var(--brand-soft-strong); border-color: var(--brand); }
+/* Small to look at, larger to tap */
+@media (pointer: coarse) { .chip { min-width: 2.75rem; } .chip::after { content: ''; position: absolute; inset: -0.5rem 0; } }
 </style>

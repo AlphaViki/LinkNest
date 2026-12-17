@@ -32,5 +32,10 @@ export const useUsersStore = defineStore('users', () => {
     return onlineUserIds.value.includes(userId)
   }
 
-  return { availableUsers, onlineUserIds, loadAvailable, initPresence, isOnline }
+  function reset() {
+    availableUsers.value = []
+    onlineUserIds.value  = []
+  }
+
+  return { availableUsers, onlineUserIds, loadAvailable, initPresence, isOnline, reset }
 })

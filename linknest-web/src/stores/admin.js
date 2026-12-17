@@ -60,14 +60,23 @@ export const useAdminStore = defineStore('admin', () => {
     if (res.data.success) allInvites.value = res.data.data
   }
 
+  let subscribed = false
   function subscribeToNotifications() {
-    if (!globalThis.Echo) return
+    if (!globalThis.Echo || subscribed) return
+    subscribed = true
     globalThis.Echo.private('admin.notifications')
       .listen('.PendingUserRegistered', (e) => {
         if (!pendingUsers.value.find(u => u.id === e.user.id)) {
           pendingUsers.value.unshift(e.user)
         }
       })
+  }
+
+  function reset() {
+    pendingUsers.value = []
+    allUsers.value     = []
+    allInvites.value   = []
+    subscribed = false
   }
 
   return {
@@ -82,5 +91,6 @@ export const useAdminStore = defineStore('admin', () => {
     activate,
     loadInvites,
     subscribeToNotifications,
+    reset,
   }
 })

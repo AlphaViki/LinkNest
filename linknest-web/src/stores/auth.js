@@ -9,7 +9,7 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('auth_token') || null)
   const otpSessionId = ref(null)
   const isLoading = ref(false)
-  const isNavigating = ref(false)
+  const unreachable = ref(false) // the session could not be checked at startup
 
   let lastMeFetch = 0
 
@@ -74,10 +74,16 @@ export const useAuthStore = defineStore('auth', () => {
       if (response.data.success) {
         user.value = response.data.data
         lastMeFetch = Date.now()
+        unreachable.value = false
         return user.value
       }
-    } catch {
       clearAuth()
+    } catch (err) {
+      // Only the server saying so ends the session; a lost connection or a busy
+      // server must not sign anyone out.
+      if (err.response?.status === 401) clearAuth()
+      else if (user.value) return user.value
+      else unreachable.value = true
     }
     return null
   }
@@ -129,7 +135,7 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     otpSessionId,
     isLoading,
-    isNavigating,
+    unreachable,
     isAuthenticated,
     login,
     register,

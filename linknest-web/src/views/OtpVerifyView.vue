@@ -1,12 +1,7 @@
 <template>
-  <div class="card">
-    <h2 style="margin-bottom: 0.75rem; text-align: center;">Verify your identity</h2>
-    <p style="text-align: center; margin-bottom: 1.5rem; color: #6b7280; font-size: 0.875rem;">
-      A 6-digit code was sent to your email address.
-    </p>
-
+  <AuthLayout title="Enter your code" subtitle="We sent a 6-digit code to your email address.">
     <form @submit.prevent="handleVerify">
-      <fieldset style="border: none; padding: 0; margin: 0 0 1rem 0;">
+      <fieldset>
         <legend class="sr-only">One-time code</legend>
         <div class="otp-boxes">
           <input
@@ -15,10 +10,11 @@
             :ref="el => { if (el) inputRefs[i] = el }"
             type="text"
             inputmode="numeric"
-            maxlength="1"
+            :autocomplete="i === 0 ? 'one-time-code' : 'off'"
             :value="digits[i]"
-            class="otp-box"
+            class="input otp-box"
             :aria-label="`Digit ${i + 1}`"
+            @focus="$event.target.select()"
             @input="onInput(i, $event)"
             @keydown="onKeyDown(i, $event)"
             @paste.prevent="onPaste($event)"
@@ -26,45 +22,31 @@
         </div>
       </fieldset>
 
-      <div v-if="attemptsRemaining < 3" style="color: #b45309; font-size: 0.875rem; margin-bottom: 0.75rem; text-align: center;">
-        {{ attemptsRemaining }} attempt{{ attemptsRemaining === 1 ? '' : 's' }} remaining
-      </div>
-
-      <div v-if="error" style="color: #dc2626; margin-bottom: 0.75rem; text-align: center; font-size: 0.875rem;">
+      <div v-if="error" class="notice notice-error" role="alert">
         {{ error }}
+        <template v-if="attemptsRemaining < 3">{{ attemptsRemaining }} attempt{{ attemptsRemaining === 1 ? '' : 's' }} left.</template>
       </div>
 
-      <button
-        type="submit"
-        class="btn"
-        style="width: 100%; margin-bottom: 1rem;"
-        :disabled="code.length !== 6 || authStore.isLoading"
-      >
+      <button type="submit" class="btn btn-block" :disabled="code.length !== 6 || authStore.isLoading">
         {{ authStore.isLoading ? 'Verifying…' : 'Verify' }}
       </button>
     </form>
 
-    <div style="text-align: center; font-size: 0.875rem;">
-      <span v-if="countdown > 0" style="color: #9ca3af;">
-        Resend code in {{ countdown }}s
-      </span>
-      <button
-        v-else
-        type="button"
-        class="resend-btn"
-        :disabled="resending"
-        @click="handleResend"
-      >
+    <div class="links">
+      <span v-if="countdown > 0" class="wait">Resend code in {{ countdown }}s</span>
+      <button v-else type="button" class="btn btn-ghost" :disabled="resending" @click="handleResend">
         {{ resending ? 'Sending…' : 'Resend code' }}
       </button>
+      <RouterLink to="/login" class="btn btn-ghost">Back to log in</RouterLink>
     </div>
-  </div>
+  </AuthLayout>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import AuthLayout from '../components/ui/AuthLayout.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -101,6 +83,8 @@ function startCountdown() {
 
 function onInput(index, event) {
   const raw = event.target.value.replaceAll(/\D/g, '')
+  // Phones autofill the whole code into the first box
+  if (raw.length > 2) { fillFrom(raw); return }
   digits.value[index] = raw.slice(-1)
   event.target.value = digits.value[index]
   if (digits.value[index] && index < 5) {
@@ -116,8 +100,12 @@ function onKeyDown(index, event) {
 }
 
 function onPaste(event) {
-  const pasted = event.clipboardData.getData('text').replaceAll(/\D/g, '').slice(0, 6)
-  pasted.split('').forEach((char, i) => { digits.value[i] = char })
+  fillFrom(event.clipboardData.getData('text').replaceAll(/\D/g, ''))
+}
+
+function fillFrom(text) {
+  digits.value = Array.from({ length: 6 }, (_, i) => text[i] ?? '')
+  inputRefs.value.forEach((el, i) => { el.value = digits.value[i] })
   const nextEmpty = digits.value.findIndex(d => !d)
   const focusIndex = nextEmpty === -1 ? 5 : nextEmpty
   inputRefs.value[focusIndex]?.focus()
@@ -136,17 +124,26 @@ async function handleVerify() {
         router.push({ name: authStore.user?.role === 'admin' ? 'admin' : 'chat' })
       }
     } else {
-      attemptsRemaining.value = Math.max(0, attemptsRemaining.value - 1)
-      digits.value = ['', '', '', '', '', '']
-      inputRefs.value[0]?.focus()
-      error.value = result.message || 'Invalid code.'
-      if (result.code === 'OTP_MAX_ATTEMPTS') {
-        router.push({ name: 'login' })
-      }
+      handleFailure(result)
     }
   } catch (e) {
-    error.value = e.response?.data?.message || 'An error occurred.'
+    handleFailure(e.response?.data)
   }
+}
+
+// The API answers a wrong code with an error status, so this is reached from
+// the catch above as well.
+function handleFailure(data) {
+  if (data?.code === 'OTP_MAX_ATTEMPTS') {
+    sessionStorage.setItem('auth_flash', 'Too many incorrect codes. Please log in again.')
+    router.push({ name: 'login' })
+    return
+  }
+  error.value = data?.message || 'Could not verify the code. Check your connection and try again.'
+  if (data?.code !== 'OTP_INVALID') return
+  attemptsRemaining.value = Math.max(0, attemptsRemaining.value - 1)
+  digits.value = ['', '', '', '', '', '']
+  inputRefs.value[0]?.focus()
 }
 
 async function handleResend() {
@@ -163,7 +160,7 @@ async function handleResend() {
       error.value = result.message || 'Failed to resend code.'
     }
   } catch (e) {
-    error.value = e.response?.data?.message || 'An error occurred.'
+    error.value = e.response?.data?.message || 'Could not send a new code. Please try again.'
   } finally {
     resending.value = false
   }
@@ -171,55 +168,9 @@ async function handleResend() {
 </script>
 
 <style scoped>
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.otp-boxes {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: center;
-  margin-bottom: 1rem;
-}
-
-.otp-box {
-  width: 2.75rem;
-  height: 3.25rem;
-  text-align: center;
-  font-size: 1.5rem;
-  font-weight: 600;
-  border: 1.5px solid #d1d5db;
-  border-radius: 0.375rem;
-  background: white;
-  transition: border-color 0.15s;
-}
-
-.otp-box:focus {
-  outline: none;
-  border-color: #0C447C;
-  box-shadow: 0 0 0 2px rgba(12, 68, 124, 0.2);
-}
-
-.resend-btn {
-  background: none;
-  border: none;
-  color: #0C447C;
-  cursor: pointer;
-  font-size: 0.875rem;
-  text-decoration: underline;
-  padding: 0;
-}
-
-.resend-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+fieldset { border: 0; min-width: 0; }
+.otp-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-2); }
+.otp-box { height: 3.25rem; padding: 0; text-align: center; font-size: 1.5rem; font-weight: 600; }
+.links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: var(--sp-3); }
+.wait { font-size: var(--text-sm); color: var(--text-muted); }
 </style>

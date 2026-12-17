@@ -1,31 +1,56 @@
 <template>
-  <div class="app-container">
+  <div class="app">
     <OfflineBanner />
-    <Toast />
-    <InstallBanner v-if="installPromptEvent || isIosNotStandalone" :event="installPromptEvent" :is-ios="isIosNotStandalone" @dismiss="installPromptEvent = null" />
 
-    <div v-if="authStore.isNavigating" class="splash-screen">
-      <div class="splash-logo">{{ APP_NAME }}</div>
-      <div class="spinner"></div>
+    <div v-if="!ready" class="splash" role="status">
+      <img src="/icons/icon-192.png" alt="" width="72" height="72" />
+      <span class="splash-name">{{ APP_NAME }}</span>
+      <span class="spinner" aria-hidden="true" />
+      <span class="sr-only">Loading</span>
     </div>
+    <EmptyState v-else-if="authStore.unreachable && !authStore.user" icon="alert" title="Can't connect" text="Check your connection. You're still logged in.">
+      <button type="button" class="btn" @click="reload">Try again</button>
+    </EmptyState>
     <router-view v-else />
+
+    <InstallBanner v-if="installPromptEvent || isIosNotStandalone" :event="installPromptEvent" :is-ios="isIosNotStandalone" @dismiss="installPromptEvent = null" />
+    <AppToast />
+    <ConfirmDialog />
   </div>
 </template>
 
 <script setup>
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
-import { useAuthStore }          from './stores/auth'
-import { useUsersStore }         from './stores/users'
-import { useNotificationsStore } from './stores/notifications'
+import { useRouter } from 'vue-router'
+import { useAuthStore }     from './stores/auth'
+import { useAdminStore }    from './stores/admin'
+import { useChatStore }     from './stores/chat'
+import { useRequestsStore } from './stores/requests'
+import { useUsersStore }    from './stores/users'
+import { useViewportHeight } from './composables/useViewportHeight'
 import OfflineBanner from './components/OfflineBanner.vue'
-import Toast         from './components/Toast.vue'
+import AppToast      from './components/AppToast.vue'
 import InstallBanner from './components/InstallBanner.vue'
+import ConfirmDialog from './components/ui/ConfirmDialog.vue'
+import EmptyState    from './components/ui/EmptyState.vue'
 import api from './utils/api'
 import { APP_NAME } from './utils/appName'
 
-const authStore  = useAuthStore()
-const usersStore = useUsersStore()
-const notifStore = useNotificationsStore()
+const authStore     = useAuthStore()
+const adminStore    = useAdminStore()
+const chatStore     = useChatStore()
+const requestsStore = useRequestsStore()
+const usersStore    = useUsersStore()
+
+useViewportHeight()
+
+// Splash only while the first route (and the session check) resolves. Later
+// navigations keep the current page mounted.
+const ready = ref(false)
+useRouter().isReady().catch(() => {}).finally(() => { ready.value = true })
+
+function reload() { globalThis.location.reload() }
+globalThis.addEventListener('online', () => { if (authStore.unreachable && !authStore.user) reload() })
 
 // ── PWA install prompt ─────────────────────────────────────────────────────
 
@@ -64,10 +89,9 @@ function stopPing() {
 
 // ── Title badge ────────────────────────────────────────────────────────────
 
-function updateTitle() {
-  const count = notifStore.totalUnread
+watch(() => chatStore.unreadTotal, count => {
   document.title = count > 0 ? `(${count}) ${APP_NAME}` : APP_NAME
-}
+}, { immediate: true })
 
 // ── Lifecycle ──────────────────────────────────────────────────────────────
 
@@ -76,62 +100,35 @@ onMounted(() => {
     startPing()
     usersStore.initPresence()
   }
-  watch(() => notifStore.totalUnread, updateTitle, { immediate: true })
 })
 
 onUnmounted(() => stopPing())
 
 watch(() => authStore.isAuthenticated, authed => {
-  if (authed) { startPing(); usersStore.initPresence() }
-  else        { stopPing() }
+  if (authed) { startPing(); usersStore.initPresence(); return }
+  // Signed out: the next person on this device must not see this one's chats
+  stopPing()
+  chatStore.reset()
+  requestsStore.reset()
+  usersStore.reset()
+  adminStore.reset()
+  globalThis.Echo?.leaveAllChannels()
 })
 </script>
 
-<style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  background-color: #f3f4f6;
-  color: #1f2937;
+<style scoped>
+/* The brand-coloured top inset keeps the white iOS status bar text readable
+   when installed; pages below never need to know about it. */
+.app {
+  position: fixed; inset: 0 0 auto; height: var(--app-height);
+  display: flex; flex-direction: column; overflow: hidden;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  background: linear-gradient(var(--brand) var(--safe-top), var(--bg) 0);
 }
-
-.app-container { min-height: 100vh; display: flex; flex-direction: column; }
-
-.splash-screen {
-  position: fixed; inset: 0; background: #0C447C;
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  gap: 1.25rem; z-index: 9999;
+.splash {
+  position: fixed; inset: 0; z-index: var(--z-splash);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4);
+  background: var(--brand); color: var(--on-brand);
 }
-.splash-logo { color: white; font-size: 2rem; font-weight: 700; letter-spacing: 0.05em; }
-.spinner {
-  width: 28px; height: 28px;
-  border: 3px solid rgba(255,255,255,0.3);
-  border-top-color: white; border-radius: 50%;
-  animation: spin 0.75s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-
-.btn {
-  display: inline-flex; justify-content: center; align-items: center;
-  padding: 0.5rem 1rem; background-color: #0C447C; color: white;
-  border: none; border-radius: 0.375rem; font-weight: 500;
-  cursor: pointer; transition: background-color 0.2s;
-}
-.btn:hover    { background-color: #0a3a6b; }
-.btn:disabled { opacity: 0.7; cursor: not-allowed; }
-
-.input {
-  width: 100%; padding: 0.5rem 0.75rem;
-  border: 1px solid #d1d5db; border-radius: 0.375rem;
-  margin-bottom: 1rem; font-size: 1rem;
-}
-.input:focus { outline: none; border-color: #0C447C; box-shadow: 0 0 0 2px rgba(12,68,124,0.2); }
-
-.card {
-  background-color: white; padding: 2rem; border-radius: 0.5rem;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
-  max-width: 400px; width: 100%; margin: 2rem auto;
-}
+.splash-name { font-size: var(--text-xl); font-weight: 700; }
 </style>

@@ -1,23 +1,12 @@
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import api from '../utils/api'
 
 export const useNotificationsStore = defineStore('notifications', () => {
   const pushSubscription = ref(null)
-  const permissionState  = ref(Notification?.permission ?? 'default')
-  const unreadCounts     = ref({}) // { [convId]: number }
-
-  const totalUnread = computed(() =>
-    Object.values(unreadCounts.value).reduce((sum, n) => sum + n, 0)
-  )
-
-  function incrementUnread(convId) {
-    unreadCounts.value[convId] = (unreadCounts.value[convId] ?? 0) + 1
-  }
-
-  function clearUnread(convId) {
-    unreadCounts.value[convId] = 0
-  }
+  // iPhone Safari only defines Notification once the app is installed, so it
+  // must be looked up on globalThis — naming it directly would throw.
+  const permissionState  = ref(globalThis.Notification?.permission ?? 'default')
 
   async function requestPermission() {
     if (!('Notification' in window)) return 'denied'
@@ -71,10 +60,6 @@ export const useNotificationsStore = defineStore('notifications', () => {
   return {
     pushSubscription,
     permissionState,
-    unreadCounts,
-    totalUnread,
-    incrementUnread,
-    clearUnread,
     requestPermission,
     subscribeToVapid,
     unsubscribe,

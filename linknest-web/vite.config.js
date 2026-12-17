@@ -34,7 +34,10 @@ export default defineConfig(({ mode }) => {
           name: appName,
           short_name: appName,
           description: 'Private chat for friends',
+          id: '/',
           start_url: '/',
+          scope: '/',
+          lang: 'en',
           display: 'standalone',
           background_color: '#0C447C',
           theme_color: '#0C447C',
@@ -47,6 +50,14 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
+    // Development only: pass API calls and stored files on to Laravel, so a phone on the same
+    // Wi-Fi needs just this one address. Used when VITE_API_URL=/
+    server: {
+      proxy: {
+        '/api': 'http://127.0.0.1:8000',
+        '/storage': 'http://127.0.0.1:8000',
+      },
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url))

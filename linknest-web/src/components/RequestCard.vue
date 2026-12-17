@@ -1,13 +1,13 @@
 <template>
   <div class="req-card">
-    <div class="avatar">{{ initials(req.user.name) }}</div>
+    <UserAvatar :name="req.user.name" :src="req.user.avatar_url" />
     <div class="info">
       <div class="name">{{ req.user.name }}</div>
-      <div class="sub">wants to chat</div>
+      <div class="sub">Wants to chat</div>
     </div>
     <div class="actions">
-      <button class="btn accept" :disabled="busy" @click="handleAccept">{{ busy === 'accept' ? '…' : 'Accept' }}</button>
-      <button class="btn reject" :disabled="busy" @click="handleReject">{{ busy === 'reject' ? '…' : 'Reject' }}</button>
+      <button type="button" class="btn" :disabled="!!busy" :aria-label="`Accept ${req.user.name}`" @click="respond('accept')">Accept</button>
+      <button type="button" class="btn btn-secondary" :disabled="!!busy" :aria-label="`Reject ${req.user.name}`" @click="respond('reject')">Reject</button>
     </div>
   </div>
 </template>
@@ -15,49 +15,34 @@
 <script setup>
 import { ref } from 'vue'
 import { useRequestsStore } from '../stores/requests'
+import { useToastStore } from '../stores/toast'
+import UserAvatar from './ui/UserAvatar.vue'
 
 const props = defineProps({ req: { type: Object, required: true } })
-const emit  = defineEmits(['accepted', 'rejected'])
-const store = useRequestsStore()
-const busy  = ref(false)
+const store      = useRequestsStore()
+const toastStore = useToastStore()
+const busy       = ref('')
 
-async function handleAccept() {
-  busy.value = 'accept'
-  await store.accept(props.req.id)
-  emit('accepted')
-  busy.value = false
-}
-
-async function handleReject() {
-  busy.value = 'reject'
-  await store.reject(props.req.id)
-  emit('rejected')
-  busy.value = false
-}
-
-function initials(name) {
-  return name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
+async function respond(action) {
+  busy.value = action
+  try {
+    const res = await store[action](props.req.id)
+    if (!res.success) throw new Error(res.message)
+    if (action === 'accept') toastStore.success(`You can now chat with ${props.req.user.name}.`)
+  } catch (err) {
+    toastStore.error(err.response?.data?.message ?? 'Something went wrong. Please try again.')
+  } finally {
+    busy.value = ''
+  }
 }
 </script>
 
 <style scoped>
-.req-card {
-  display: flex; align-items: center; gap: 0.625rem;
-  padding: 0.625rem 1rem;
-  background: #fffbeb; border-bottom: 1px solid #fde68a;
-}
-.avatar {
-  width: 2.25rem; height: 2.25rem; border-radius: 50%;
-  background: #fde68a; color: #92400e;
-  font-size: 0.75rem; font-weight: 700; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-}
-.info  { flex: 1; min-width: 0; }
-.name  { font-weight: 600; font-size: 0.875rem; }
-.sub   { font-size: 0.75rem; color: #92400e; }
-.actions { display: flex; gap: 0.375rem; flex-shrink: 0; }
-.btn { padding: 0.25rem 0.625rem; border: none; border-radius: 0.25rem; font-size: 0.8125rem; font-weight: 500; cursor: pointer; }
-.btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.accept { background: #dcfce7; color: #15803d; }
-.reject { background: #fee2e2; color: #b91c1c; }
+.req-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) var(--sp-4); }
+.info { flex: 1 1 7rem; min-width: 0; }
+.name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: var(--text-sm); color: var(--text-muted); }
+.actions { display: flex; gap: var(--sp-2); }
+.actions .btn { padding: 0 var(--sp-3); font-size: var(--text-sm); }
+@media (pointer: fine) and (min-width: 768px) { .actions .btn { min-height: 2rem; } }
 </style>

@@ -1,105 +1,87 @@
 <template>
-  <div class="overlay" @click.self="$emit('close')">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="start-chat-title">
-      <div class="modal-header">
-        <h3 id="start-chat-title">Start a conversation</h3>
-        <button class="close-btn" aria-label="Close" @click="$emit('close')">✕</button>
-      </div>
-      <div class="modal-body">
-        <input v-model="search" type="search" class="search-input" placeholder="Search people…" />
-        <div v-if="loading" style="color:#9ca3af;font-size:0.875rem;padding:0.5rem 0;">Loading…</div>
-        <div v-else-if="filtered.length === 0" style="color:#9ca3af;font-size:0.875rem;padding:0.5rem 0;">
-          No available users.
-        </div>
-        <div v-else class="user-list">
-          <button
-            v-for="user in filtered"
-            :key="user.id"
-            class="user-row"
-            :disabled="sent[user.id]"
-            @click="handleRequest(user.id)"
-          >
-            <div class="avatar">{{ initials(user.name) }}</div>
-            <span class="name">{{ user.name }}</span>
-            <span v-if="sent[user.id]" class="sent-label">Request sent</span>
-          </button>
-        </div>
-      </div>
+  <BaseModal title="New conversation" @close="$emit('close')">
+    <div class="search">
+      <input v-model="search" type="search" class="input" placeholder="Search people" aria-label="Search people" />
     </div>
-  </div>
+    <button type="button" class="row invite" @click="$emit('invite')">
+      <span class="invite-icon"><AppIcon name="mail" /></span>
+      <span class="name">Invite someone new by email</span>
+    </button>
+
+    <div v-if="loading" class="state" role="status"><span class="spinner" aria-hidden="true" /> Loading people…</div>
+    <div v-else-if="loadError" class="notice notice-error">Couldn't load people. Close this and try again.</div>
+    <p v-else-if="filtered.length === 0" class="state">
+      {{ search.trim() ? 'No one matches that name.' : 'Everyone here is already connected with you.' }}
+    </p>
+    <ul v-else class="people">
+      <li v-for="user in filtered" :key="user.id" class="row">
+        <UserAvatar :name="user.name" :src="user.avatar_url" />
+        <span class="name">{{ user.name }}</span>
+        <span v-if="status[user.id] === 'sent'" class="sent"><AppIcon name="check" :size="16" /> Request sent</span>
+        <button v-else type="button" class="btn btn-secondary" :disabled="!!status[user.id]" :aria-label="`Send chat request to ${user.name}`" @click="handleRequest(user)">
+          {{ status[user.id] ? 'Sending…' : 'Request' }}
+        </button>
+      </li>
+    </ul>
+  </BaseModal>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useUsersStore } from '../stores/users'
 import { useRequestsStore } from '../stores/requests'
+import { useToastStore } from '../stores/toast'
+import AppIcon    from './ui/AppIcon.vue'
+import BaseModal  from './ui/BaseModal.vue'
+import UserAvatar from './ui/UserAvatar.vue'
 
-defineEmits(['close'])
+const emit = defineEmits(['close', 'invite'])
 
 const usersStore    = useUsersStore()
 const requestsStore = useRequestsStore()
+const toastStore    = useToastStore()
 
-const search  = ref('')
-const loading = ref(true)
-const sent    = ref({})
+const search    = ref('')
+const loading   = ref(true)
+const loadError = ref(false)
+const status    = ref({}) // { [userId]: 'sending' | 'sent' }
 
 onMounted(async () => {
-  await usersStore.loadAvailable()
-  loading.value = false
+  try { await usersStore.loadAvailable() }
+  catch { loadError.value = true }
+  finally { loading.value = false }
 })
 
 const filtered = computed(() => {
-  const q = search.value.toLowerCase()
+  const q = search.value.trim().toLowerCase()
   return usersStore.availableUsers.filter(u => u.name.toLowerCase().includes(q))
 })
 
-async function handleRequest(userId) {
-  sent.value[userId] = true
-  await requestsStore.sendRequest(userId)
-}
-
-function initials(name) {
-  return name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
+async function handleRequest(user) {
+  status.value[user.id] = 'sending'
+  try {
+    const res = await requestsStore.sendRequest(user.id)
+    if (!res.success) throw new Error(res.message)
+    if (res.data?.auto_accepted) {
+      toastStore.success(`You can now chat with ${user.name}.`)
+      emit('close')
+      return
+    }
+    status.value[user.id] = 'sent'
+  } catch (err) {
+    delete status.value[user.id]
+    toastStore.error(err.response?.data?.message ?? 'Could not send the request. Please try again.')
+  }
 }
 </script>
 
 <style scoped>
-.overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.4);
-  display: flex; align-items: center; justify-content: center;
-  z-index: 1000; padding: 1rem;
-}
-.modal {
-  background: white; border-radius: 0.5rem;
-  width: 100%; max-width: 380px; max-height: 80vh;
-  display: flex; flex-direction: column;
-  box-shadow: 0 20px 40px rgba(0,0,0,0.15);
-}
-.modal-header {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 1rem 1.25rem; border-bottom: 1px solid #e5e7eb;
-}
-.modal-header h3 { margin: 0; font-size: 1rem; }
-.close-btn { background: none; border: none; font-size: 1rem; cursor: pointer; color: #6b7280; }
-.modal-body { padding: 1rem 1.25rem; overflow-y: auto; flex: 1; }
-.search-input {
-  width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #d1d5db;
-  border-radius: 0.375rem; font-size: 0.875rem; margin-bottom: 0.75rem;
-}
-.user-list { display: flex; flex-direction: column; gap: 0.25rem; }
-.user-row {
-  display: flex; align-items: center; gap: 0.625rem;
-  padding: 0.5rem; border: none; background: none;
-  border-radius: 0.375rem; cursor: pointer; text-align: left; width: 100%;
-}
-.user-row:hover:not(:disabled) { background: #f3f4f6; }
-.user-row:disabled { opacity: 0.7; cursor: default; }
-.avatar {
-  width: 2.25rem; height: 2.25rem; border-radius: 50%;
-  background: #dbeafe; color: #1d4ed8;
-  font-size: 0.75rem; font-weight: 700; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-}
-.name { font-size: 0.9375rem; flex: 1; }
-.sent-label { font-size: 0.75rem; color: #15803d; }
+.search { margin-bottom: var(--sp-2); }
+.people { list-style: none; }
+.row { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 3.5rem; text-align: left; }
+.name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.invite { color: var(--brand); border-bottom: 1px solid var(--border); }
+.invite-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--brand-soft); }
+.state { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-5) 0; color: var(--text-muted); }
+.sent { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--text-sm); font-weight: 600; color: var(--success); }
 </style>
