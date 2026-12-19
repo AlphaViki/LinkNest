@@ -108,6 +108,7 @@ class MessageController extends Controller
         // not already be attached to another message (prevents referencing another
         // user's object by path). Size is re-derived from storage, not trusted.
         $fileSize = null;
+        $fileMime = null;
         if ($request->type !== 'text') {
             $disk = config('filesystems.default');
             if (!Storage::disk($disk)->exists($request->file_path)) {
@@ -117,6 +118,9 @@ class MessageController extends Controller
                 return $this->error('This media has already been used.', 'MEDIA_REUSED', 422);
             }
             $fileSize = Storage::disk($disk)->size($request->file_path);
+            // Content type is read from the stored file too: the client's
+            // file_mime is not trusted.
+            $fileMime = Storage::disk($disk)->mimeType($request->file_path) ?: 'application/octet-stream';
         }
 
         if ($request->filled('reply_to_id')) {
@@ -134,7 +138,7 @@ class MessageController extends Controller
             'file_path'   => $request->file_path,
             'file_name'   => $request->file_name,
             'file_size'   => $fileSize,
-            'file_mime'   => $request->file_mime,
+            'file_mime'   => $fileMime,
         ]);
 
         $message->load(['sender:id,name,avatar', 'reactions', 'replyTo']);

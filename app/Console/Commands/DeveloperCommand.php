@@ -26,7 +26,7 @@ class DeveloperCommand extends Command
      */
     public function handle()
     {
-        dd(User::first());
+        // dd(User::first());
         
     }
 }

@@ -233,19 +233,57 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $oldOtp->update(['used_at' => now()]);
-        
+        // A used or expired session can't mint new codes: otherwise one old
+        // session id could be replayed to send unlimited emails.
+        if ($oldOtp->used_at || $oldOtp->expires_at->isPast()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This sign-in has expired. Please sign in again.',
+                'code' => 'INVALID_SESSION'
+            ], 422);
+        }
+
+        // Same per-user cooldown as login, so resend can't be used to email-bomb.
+        $cooldownKey = 'otp_cooldown:' . $oldOtp->user_id;
+        if (\Illuminate\Support\Facades\Cache::has($cooldownKey)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please wait before requesting another code.',
+                'code' => 'OTP_COOLDOWN'
+            ], 429);
+        }
+        \Illuminate\Support\Facades\Cache::put($cooldownKey, true, now()->addSeconds(60));
+
         $otpCode = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $sessionId = (string) Str::uuid();
 
-        Otp::create([
+        if (app()->isLocal()) {
+            logger()->info("Generated OTP for {$oldOtp->user->email}: {$otpCode} (Session: {$sessionId})");
+        }
+
+        $newOtp = Otp::create([
             'otp_session_id' => $sessionId,
             'user_id' => $oldOtp->user_id,
             'code_hash' => bcrypt($otpCode),
             'expires_at' => now()->addMinutes(10),
         ]);
 
-        Mail::to($oldOtp->user->email)->send(new OtpEmailNotification($otpCode));
+        try {
+            Mail::to($oldOtp->user->email)->send(new OtpEmailNotification($otpCode));
+        } catch (\Throwable $e) {
+            report($e);
+            // Keep the old session usable and let the user retry straight away.
+            $newOtp->delete();
+            \Illuminate\Support\Facades\Cache::forget($cooldownKey);
+            return response()->json([
+                'success' => false,
+                'message' => 'We could not send your login code. Please try again shortly.',
+                'code' => 'MAIL_UNAVAILABLE'
+            ], 503);
+        }
+
+        // Only retire the old code once the new one has actually been sent.
+        $oldOtp->update(['used_at' => now()]);
 
         return response()->json([
             'success' => true,

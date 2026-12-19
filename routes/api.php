@@ -14,10 +14,11 @@ use App\Http\Controllers\MediaController;
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 Route::prefix('auth')->group(function () {
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-    Route::post('/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
-    Route::post('/otp/resend', [AuthController::class, 'resendOtp'])->middleware('throttle:5,60');
-    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+    // Named limiters (AppServiceProvider): each route has its own counter.
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
+    Route::post('/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:auth-otp-verify');
+    Route::post('/otp/resend', [AuthController::class, 'resendOtp'])->middleware('throttle:auth-otp-resend');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
 
     Route::middleware(['auth:sanctum', 'update_last_seen'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
@@ -27,11 +28,14 @@ Route::prefix('auth')->group(function () {
 
 // ── Invites ───────────────────────────────────────────────────────────────────
 Route::prefix('invites')->group(function () {
-    Route::get('/validate/{token}', [InviteController::class, 'validateToken']);
+    // Public: throttled so tokens can't be brute-forced.
+    Route::get('/validate/{token}', [InviteController::class, 'validateToken'])
+        ->middleware('throttle:invite-validate');
 
     Route::middleware(['auth:sanctum', 'active', 'update_last_seen'])->group(function () {
         Route::get('/', [InviteController::class, 'index']);
-        Route::post('/', [InviteController::class, 'store']);
+        // Each invite sends an email: cap it per user (10 per hour).
+        Route::post('/', [InviteController::class, 'store'])->middleware('throttle:invite-create');
         Route::delete('/{id}', [InviteController::class, 'destroy']);
     });
 });

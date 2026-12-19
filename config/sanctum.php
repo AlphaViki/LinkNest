@@ -47,7 +47,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Minutes. Default 14 days so a stolen token can't be used forever.
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 20160) ?: null,
 
     /*
     |--------------------------------------------------------------------------

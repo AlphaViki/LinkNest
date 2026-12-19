@@ -1,0 +1,307 @@
+LINKNEST - DEV SERVER DEPLOYMENT NOTES
+======================================
+Step 1 of 2: server and .env work only. No code changes are needed for this step.
+Step 2 covers the code fixes. It is listed at the end and is still to be done.
+
+Layout used below (change the paths to suit your server):
+  Laravel API   ->  /var/www/linknest           (web root = /var/www/linknest/public)
+  Vue SPA build ->  /var/www/linknest/linknest-web/dist
+  Domain        ->  https://dev.example.com      (replace everywhere)
+
+
+1. SERVER REQUIREMENTS
+----------------------
+[ ] Linux server with nginx (or Apache), MySQL 8 / MariaDB 10.6+, Composer 2,
+    Node 20+ (only needed to build the front end), Supervisor and cron.
+[ ] PHP 8.2 or newer with these extensions:
+    bcmath, ctype, curl, fileinfo, gmp, mbstring, openssl, pdo_mysql, tokenizer, xml, zip.
+    gmp and openssl are needed for web push.
+[ ] HTTPS is required. Without it the device-trust cookie, the service worker,
+    push notifications, the install prompt and copy-to-clipboard do not work.
+      sudo certbot --nginx -d dev.example.com
+[ ] Raise the PHP upload limits (the app allows 20 MB files and the PHP default is 2 MB).
+    In php.ini for FPM:
+      upload_max_filesize = 25M
+      post_max_size       = 26M
+      memory_limit        = 256M
+    Then restart php-fpm.
+
+
+2. GET THE CODE AND INSTALL
+---------------------------
+  cd /var/www
+  git clone <repo-url> linknest
+  cd linknest
+  git checkout <branch>
+  composer install --no-dev --optimize-autoloader
+
+Front end (build it on the server, or build it locally and upload dist/):
+  !! Do section 3 (the backend .env) FIRST. The build reads APP_NAME from the ROOT .env
+     for the app's title and its installed (PWA) name. The local .env says "demo".
+  cd linknest-web
+  create linknest-web/.env.production containing:
+      VITE_API_URL=https://dev.example.com      (the URL the API is served from)
+      VITE_PUSHER_APP_KEY=<same as PUSHER_APP_KEY>
+      VITE_PUSHER_APP_CLUSTER=<same as PUSHER_APP_CLUSTER>
+      VITE_VAPID_PUBLIC_KEY=<same as VAPID_PUBLIC_KEY>
+  npm ci
+  npm run build
+  -> this produces linknest-web/dist (the dist folder in git is old, so always rebuild it).
+
+
+3. BACKEND .env CHECKLIST
+-------------------------
+Start with:  cp .env.example .env
+Do NOT copy the local .env and do NOT use .env.testing.
+
+App
+  APP_NAME=LinkNest
+  APP_ENV=production             <- REQUIRED. "local" writes OTP codes to the log,
+                                    returns invite links in the API and leaves
+                                    /horizon open to anyone.
+  APP_DEBUG=false                <- REQUIRED. "true" shows stack traces and secrets.
+  APP_KEY=                       <- run: php artisan key:generate   (a new key just for this server)
+  APP_URL=https://dev.example.com
+  LOG_CHANNEL=daily
+  LOG_LEVEL=warning
+
+Database (do not use root with no password)
+  In MySQL:
+    CREATE DATABASE linknest CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE USER 'linknest'@'localhost' IDENTIFIED BY '<strong password>';
+    GRANT ALL PRIVILEGES ON linknest.* TO 'linknest'@'localhost';
+  DB_CONNECTION=mysql
+  DB_HOST=127.0.0.1
+  DB_DATABASE=linknest
+  DB_USERNAME=linknest
+  DB_PASSWORD=<strong password>
+
+Mail (no OTP email means no login, so test this first)
+  MAIL_MAILER=smtp               <- the local .env only has the old MAIL_DRIVER, which Laravel 11 ignores
+  MAIL_SCHEME=smtps
+  MAIL_HOST=smtp.gmail.com
+  MAIL_PORT=465
+  MAIL_USERNAME=<sending account>
+  MAIL_PASSWORD=<Gmail app password, a new one if the old one was ever shared>
+  MAIL_FROM_ADDRESS=<sending account>
+  MAIL_FROM_NAME="LinkNest"
+
+Realtime (Pusher)
+  BROADCAST_CONNECTION=pusher
+  PUSHER_APP_ID=  PUSHER_APP_KEY=  PUSHER_APP_SECRET=  PUSHER_APP_CLUSTER=
+  (A separate Pusher app for dev is recommended. Rotate the secret if .env was ever shared.)
+
+Web push (currently missing, so push notifications cannot work)
+  Generate one key pair, for example:  npx web-push generate-vapid-keys
+  VAPID_PUBLIC_KEY=<public>      (also put it in linknest-web/.env.production)
+  VAPID_PRIVATE_KEY=<private>
+
+Queue / cache / session
+  QUEUE_CONNECTION=database
+  CACHE_STORE=file  (or database)
+  SESSION_DRIVER=file  (or database)
+  SESSION_SECURE_COOKIE=true
+  SESSION_DOMAIN=dev.example.com
+
+Files
+  FILESYSTEM_DISK=local          (fine for dev. Files live in storage/app, so back them up.)
+
+Security settings (added in Step 2):
+  SANCTUM_EXPIRATION=20160       (login token lifetime in minutes, 14 days)
+  CORS_ALLOWED_ORIGINS=https://dev.example.com   (the SPA's URL. Several are allowed, comma-separated. Never use *)
+
+Lock the file down:
+  chmod 640 .env
+  chown <deploy-user>:www-data .env
+
+
+4. DATABASE
+-----------
+  php artisan migrate --force
+  php artisan db:seed --class=AdminSeeder --force
+  -> Log in as the admin and CHANGE THE PASSWORD STRAIGHT AWAY
+     (the seeder uses a default password that is in git).
+  -> Do NOT run TestChatUserSeeder or a plain "db:seed" on the server.
+
+
+5. OPTIMISE AND PERMISSIONS
+---------------------------
+  php artisan config:cache
+  php artisan route:cache
+  php artisan view:cache
+  php artisan event:cache
+
+  sudo chown -R <deploy-user>:www-data storage bootstrap/cache
+  sudo chmod -R ug+rwX storage bootstrap/cache
+
+Note: after config:cache, any .env change needs "php artisan config:cache" again.
+
+
+6. BACKGROUND PROCESSES (required)
+----------------------------------
+Queue worker: the app uses THREE queues, and all three must be listed or those jobs never run:
+  emails        -> invite, approval, rejection, password-changed and media-expiry emails
+  notifications -> push notifications
+  default       -> anything else
+  /etc/supervisor/conf.d/linknest-worker.conf
+    [program:linknest-worker]
+    command=php /var/www/linknest/artisan queue:work --queue=emails,notifications,default --sleep=3 --tries=3 --max-time=3600
+    user=www-data
+    numprocs=1
+    autostart=true
+    autorestart=true
+    stopwaitsecs=3600
+    redirect_stderr=true
+    stdout_logfile=/var/www/linknest/storage/logs/worker.log
+  sudo supervisorctl reread
+  sudo supervisorctl update
+  sudo supervisorctl start linknest-worker
+
+Scheduler: expires OTPs, device trusts, invites, chat requests and old media,
+sends media-expiry warnings and cleans up orphan files.
+  crontab -e -u www-data
+    * * * * * cd /var/www/linknest && php artisan schedule:run >> /dev/null 2>&1
+
+
+7. WEB SERVER (nginx sample: SPA and API on one domain)
+-------------------------------------------------------
+server {
+    listen 443 ssl http2;
+    server_name dev.example.com;
+    # ssl_certificate lines are added by certbot
+
+    client_max_body_size 26m;
+
+    # Security headers
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # Content-Security-Policy: add after testing. Pusher needs wss://*.pusher.com
+    # and https://sockjs-*.pusher.com in connect-src.
+
+    # Never serve dotfiles (.env, .git ...)
+    location ~ /\.(?!well-known) { deny all; }
+
+    # Laravel: API, broadcasting auth, signed media links
+    location ~ ^/(api|broadcasting|storage)/ {
+        root /var/www/linknest/public;
+        try_files $uri /index.php?$query_string;
+    }
+    location = /index.php {
+        root /var/www/linknest/public;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/linknest/public/index.php;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+    }
+
+    # Horizon is installed but not used (the queue is "database"). Keep it closed.
+    location ^~ /horizon { return 404; }
+
+    # Vue SPA
+    root /var/www/linknest/linknest-web/dist;
+    index index.html;
+    location = /sw.js { add_header Cache-Control "no-cache"; try_files $uri =404; }
+    location /assets/ { expires 1y; add_header Cache-Control "public, immutable"; }
+    location / { try_files $uri $uri/ /index.html; }
+}
+server { listen 80; server_name dev.example.com; return 301 https://$host$request_uri; }
+
+With this layout set VITE_API_URL=https://dev.example.com (or "/").
+
+
+8. SECRETS HYGIENE
+------------------
+[ ] Generate a new APP_KEY for the server. Never reuse the key from .env.testing (it is in git).
+[ ] If the local .env was ever shared (chat, email, zip), rotate the Gmail app password
+    and the Pusher secret.
+[ ] Only public/ and dist/ are served. storage/, .env and .git must not be reachable.
+    Check:  curl -I https://dev.example.com/.env   -> must return 403 or 404
+[ ] test_output.txt is tracked in git. Don't deploy it; untrack it in Step 2.
+
+
+9. BACKUPS
+----------
+  Daily, keep 7:
+    mysqldump --single-transaction linknest | gzip > /backups/linknest-$(date +%F).sql.gz
+    tar czf /backups/linknest-files-$(date +%F).tgz -C /var/www/linknest storage/app
+
+
+10. SMOKE TEST AFTER DEPLOY
+---------------------------
+[ ] https://dev.example.com loads, and the padlock shows a valid certificate.
+[ ] Log in as admin: the OTP arrives by REAL EMAIL (not only in the log).
+[ ] Send an invite, open the link, register, approve the account as admin, then log in as the new user.
+[ ] Send a text, a photo and a file over 2 MB, and check that both sides see them live.
+[ ] Change the profile photo.
+[ ] Close the second user's tab and send a message: a push notification arrives
+    (the user must allow notifications first).
+[ ] https://dev.example.com/horizon returns 404.
+[ ] A bad URL like /api/nothing returns JSON with no stack trace (APP_DEBUG=false).
+[ ] storage/logs/laravel.log contains NO "Generated OTP" lines.
+[ ] supervisorctl status shows linknest-worker RUNNING.
+[ ] Next day: the cron has run (OTP and invite expiry jobs ran with no errors in the log).
+
+
+11. KNOWN LIMITATIONS (tell testers)
+------------------------------------
+- There is no "forgot password". If a user forgets, an admin must reset it in the database for now.
+- One session per account. Logging in on the phone logs the desktop out (by design).
+- Every active user can see every other active user's name and photo in "Start a chat" (by design).
+- "Disconnect" can't be undone from the app. A new chat request returns "already connected".
+- Opening a chat link while offline shows an error until the connection is back.
+- Chat files are stored on the server's own disk (no S3 yet).
+
+
+12. RE-DEPLOY (each update)
+---------------------------
+  cd /var/www/linknest
+  php artisan down
+  git pull
+  composer install --no-dev --optimize-autoloader
+  php artisan migrate --force
+  php artisan config:cache
+  php artisan route:cache
+  php artisan view:cache
+  php artisan event:cache
+  cd linknest-web && npm ci && npm run build && cd ..
+  php artisan queue:restart
+  php artisan up
+
+
+======================================================================
+STEP 2 - CODE FIXES (must-have items DONE on 2026-12-19, not committed yet)
+======================================================================
+Done (risk score in brackets):
+ [9] Uploads: the stored extension now comes from the detected file type, not the
+     client's file name. The message file_mime is read from the stored file.
+ [8] Dependencies: npm audit fix plus vite 8.4.4 (production dependencies now report 0).
+     Composer: laravel/framework 11.51 -> 11.57.2 (fixes a CRITICAL token-guard advisory),
+     Symfony 7.4.27, commonmark 2.10.15, web-push 11 / jwt-library 4.3.1.
+ [7] Login tokens expire: SANCTUM_EXPIRATION (default 20160 min = 14 days), plus a daily
+     sanctum:prune-expired. Users must log in again after 14 days.
+ [7] CORS origins come from CORS_ALLOWED_ORIGINS (comma-separated).
+ [6] resendOtp: 60-second per-user cooldown, refuses used or expired sessions,
+     returns 503 MAIL_UNAVAILABLE if mail fails (the old code stays valid).
+ [6] Rate limits: invite creation 10/hour per user, invite validate 30/min per IP.
+     Login, OTP and register now have separate counters (same limits as before).
+     Before this they shared one per-IP counter, so testers on one office network
+     could block each other's "Resend code".
+ [6] Horizon: admins only.
+ [3] DeveloperCommand deleted.
+Tests: tests/Feature/DeployHardeningTest.php (13 tests). php artisan test: 162 passed,
+1 old failure (UserModelTest "is online", already failing before this work).
+Browser smoke test (login, OTP, resend, text, photo, file): 19/19 passed.
+
+Server note: composer install on Linux needs the pcntl and posix PHP extensions
+(Horizon). On Windows the update was run with --ignore-platform-req for those two only.
+
+Still open (not blocking the dev deploy):
+ - 35 laravel/framework advisories (3 high: DoS via numbers/JSON, CRLF in the email rule)
+   are fixed only in Laravel 12+. Laravel 11 no longer gets security fixes. Plan the 11 -> 12 upgrade.
+ - 4 moderate dev-only npm advisories inside vite-plugin-pwa (needs a breaking upgrade).
+   Build-time only, not shipped.
+ - Security headers live in nginx (section 7). No middleware fallback.
+ - Invite tokens stored in plain text. Forgot-password flow missing.
+ - Old failing UserModelTest, 3 sw.js lint errors ('clients'), test_output.txt tracked.

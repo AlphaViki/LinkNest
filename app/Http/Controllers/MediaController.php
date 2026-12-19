@@ -27,6 +27,28 @@ class MediaController extends Controller
         ],
     ];
 
+    /** Stored extension for each allowed content type. */
+    private const EXTENSIONS = [
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp',
+        'image/gif'  => 'gif',
+        'video/mp4'  => 'mp4',
+        'video/webm' => 'webm',
+        'video/quicktime' => 'mov',
+        'application/pdf' => 'pdf',
+        'application/msword' => 'doc',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.ms-excel' => 'xls',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.ms-powerpoint' => 'ppt',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+        'text/plain' => 'txt',
+        'text/csv'   => 'csv',
+        'application/zip' => 'zip',
+        'application/x-rar-compressed' => 'rar',
+    ];
+
     private const BLOCKED_MIMES = [
         'application/x-php', 'application/x-sh', 'application/x-executable',
         'text/html', 'application/javascript', 'application/x-python',
@@ -52,7 +74,9 @@ class MediaController extends Controller
             return $this->error("File type not allowed for {$type}.", 'MIME_MISMATCH', 422);
         }
 
-        $ext      = strtolower($file->getClientOriginalExtension()) ?: 'bin';
+        // Extension comes from the detected content type, never from the
+        // client's file name: a "photo.html" polyglot must not be served as HTML.
+        $ext      = self::EXTENSIONS[$realMime] ?? 'bin';
         $uuid     = Str::uuid();
         $year     = now()->format('Y');
         $month    = now()->format('m');

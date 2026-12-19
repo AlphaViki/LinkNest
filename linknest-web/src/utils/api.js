@@ -20,6 +20,13 @@ api.interceptors.request.use(config => {
 api.interceptors.response.use(
   response => response,
   error => {
+    // Laravel's rate limiter answers a bare "Too Many Attempts." Say how long to
+    // wait instead. App-specific 429s (e.g. OTP_COOLDOWN) carry a code and keep theirs.
+    if (error.response?.status === 429 && error.response.data && !error.response.data.code) {
+      const secs = Number.parseInt(error.response.headers?.['retry-after'], 10)
+      const wait = secs > 90 ? `${Math.ceil(secs / 60)} minutes` : secs > 0 ? `${secs} seconds` : 'a moment'
+      error.response.data.message = `Too many attempts. Please wait ${wait} and try again.`
+    }
     if (error.response?.status === 401) {
       localStorage.removeItem('auth_token')
       const path = globalThis.location.pathname
