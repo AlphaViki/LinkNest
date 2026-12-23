@@ -104,4 +104,17 @@ return [
 
     'prefix' => env('CACHE_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_cache_'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Serializable Classes
+    |--------------------------------------------------------------------------
+    |
+    | Laravel 13 default: cached values are never unserialized into PHP objects
+    | (blocks object-injection through a poisoned cache). LinkNest only caches
+    | scalar flags (OTP cooldown, rate-limit counters), so nothing needs listing.
+    |
+    */
+
+    'serializable_classes' => false,
+
 ];

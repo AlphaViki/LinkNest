@@ -11,11 +11,14 @@ Layout used below (change the paths to suit your server):
 
 1. SERVER REQUIREMENTS
 ----------------------
-[ ] Linux server with nginx (or Apache), MySQL 8 / MariaDB 10.6+, Composer 2,
+[ ] Linux server with nginx (or Apache), MySQL 8 / MariaDB 10.6+, Composer 2.8+,
     Node 20+ (only needed to build the front end), Supervisor and cron.
-[ ] PHP 8.2 or newer with these extensions:
-    bcmath, ctype, curl, fileinfo, gmp, mbstring, openssl, pdo_mysql, tokenizer, xml, zip.
-    gmp and openssl are needed for web push.
+[ ] PHP 8.4 (required: the app runs Laravel 13 and composer.json needs ^8.4) with these extensions:
+    bcmath, ctype, curl, fileinfo, gmp, mbstring, openssl, pdo_mysql, sodium, tokenizer, xml, zip,
+    plus pcntl and posix (needed by Horizon; built into PHP on Linux).
+    gmp, openssl and sodium are needed for web push.
+    Ubuntu example: sudo apt install php8.4-fpm php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml
+                    php8.4-curl php8.4-zip php8.4-gmp php8.4-bcmath php8.4-intl
 [ ] HTTPS is required. Without it the device-trust cookie, the service worker,
     push notifications, the install prompt and copy-to-clipboard do not work.
       sudo certbot --nginx -d dev.example.com
@@ -193,7 +196,7 @@ server {
         root /var/www/linknest/public;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME /var/www/linknest/public/index.php;
-        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
     }
 
     # Horizon is installed but not used (the queue is "database"). Keep it closed.
@@ -294,12 +297,24 @@ Tests: tests/Feature/DeployHardeningTest.php (13 tests). php artisan test: 162 p
 1 old failure (UserModelTest "is online", already failing before this work).
 Browser smoke test (login, OTP, resend, text, photo, file): 19/19 passed.
 
-Server note: composer install on Linux needs the pcntl and posix PHP extensions
-(Horizon). On Windows the update was run with --ignore-platform-req for those two only.
+Server note: composer.json now pins config.platform (php 8.4.1, ext-pcntl, ext-posix), so
+composer install works on Windows too. No --ignore-platform-req flags are needed anymore.
+
+======================================================================
+UPGRADE (2026-12-20): Laravel 11.57 -> 13.48 on PHP 8.4
+======================================================================
+- laravel/framework 13.48, sanctum 4.5, horizon 5.52, tinker 3.2, pusher 7.3,
+  phpunit 12.5, Symfony 8.2. composer audit: no advisories (was 35 on Laravel 11).
+- Security support: Laravel 13 until March 2028, PHP 8.4 until Dec 2028.
+- Code impact: none required. config/cache.php sets serializable_classes=false
+  (cache holds only true/false flags). The local disk keeps root storage/app,
+  so existing uploads stay where they are.
+- Server: install PHP 8.4 (section 1) BEFORE "composer install". Composer refuses
+  older PHP because of the ^8.4 requirement.
+- Horizon still needs Redis to run. The app queue stays on "database", same as before.
 
 Still open (not blocking the dev deploy):
- - 35 laravel/framework advisories (3 high: DoS via numbers/JSON, CRLF in the email rule)
-   are fixed only in Laravel 12+. Laravel 11 no longer gets security fixes. Plan the 11 -> 12 upgrade.
+ - (RESOLVED 2026-12-20) The 35 laravel/framework advisories were fixed by the Laravel 13 upgrade above.
  - 4 moderate dev-only npm advisories inside vite-plugin-pwa (needs a breaking upgrade).
    Build-time only, not shipped.
  - Security headers live in nginx (section 7). No middleware fallback.
